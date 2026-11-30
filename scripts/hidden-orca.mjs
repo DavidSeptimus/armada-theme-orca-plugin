@@ -1,5 +1,5 @@
 // A second, hidden copy of Orca with this folder's themes installed, for the scripts that look
-// at the themes in Orca: capture-screenshots.mjs and audit-states.mjs.
+// at the themes in Orca: capture-screenshots.mjs and audit/run.mjs.
 //
 // That copy runs on a throwaway profile with its own home folder, so it shares nothing with the
 // Orca you work in, and its window is never shown. The profile switch (ORCA_E2E_USER_DATA_DIR) is
@@ -117,6 +117,10 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     }
   }
 
+  // Set once this run has made the sample project, so a failed start never removes a folder of
+  // the same name that someone else made
+  let madeProject = false;
+
   async function makeSampleProject() {
     const recorded = existsSync(projectMarker) ? (await readFile(projectMarker, "utf8")).trim() : null;
     if (existsSync(projectDir) && recorded !== projectDir) {
@@ -125,6 +129,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     await rm(projectDir, { recursive: true, force: true });
     await cp(join(pluginDir, "scripts/sample-project"), projectDir, { recursive: true });
     await writeFile(projectMarker, projectDir);
+    madeProject = true;
 
     git("init", "-q", "-b", "main");
     git("add", ".");
@@ -262,7 +267,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
   /** Stops the second Orca and removes its profile and the sample project. */
   async function tearDown() {
     await stop();
-    await rm(projectDir, { recursive: true, force: true });
+    if (madeProject) await rm(projectDir, { recursive: true, force: true });
     await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
   }
 

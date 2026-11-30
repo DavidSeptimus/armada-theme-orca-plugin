@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url";
 // ramp is spaced unlike the dark one. A difference past that is a choice one of the themes made.
 // AUDIT_STEP_THRESHOLD changes it.
 const DEFAULT_THRESHOLD = 0.75;
+const J = JSON.stringify;
 
 const THEMES = {
   dark: { title: "Armada", file: "armada.ts" },
@@ -21,6 +22,21 @@ const THEMES = {
 function sources(root, buildArgs) {
   const dark = resolve(buildArgs[0] ?? resolve(root, "../tachi-code/src/entrypoints/code/shiki/themes/armada.ts"));
   return { dark, light: resolve(buildArgs[1] ?? resolve(dirname(dark), "armada-light.ts")) };
+}
+
+/** The threshold for the comparison, from AUDIT_STEP_THRESHOLD if it is set. */
+export function stepThreshold() {
+  const threshold = Number(process.env.AUDIT_STEP_THRESHOLD ?? DEFAULT_THRESHOLD);
+  if (!(threshold > 0) || !Number.isFinite(threshold)) {
+    throw new Error(`AUDIT_STEP_THRESHOLD is ${J(process.env.AUDIT_STEP_THRESHOLD)}; it takes a number of steps above 0, such as 0.5`);
+  }
+  return threshold;
+}
+
+/** The theme's named palette, from its Tachi Code source, as plain name: color pairs. */
+export async function readPalette(root, buildArgs, name) {
+  const { palette } = await import(pathToFileURL(sources(root, buildArgs)[name]).href);
+  return Object.fromEntries(Object.entries(palette).filter(([, value]) => typeof value === "string"));
 }
 
 function rgb(hex) {
@@ -112,7 +128,7 @@ function themeTable(rows, outDir, reportDir) {
     "| --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   rows.forEach((row, index) => {
-    const shot = `[${index + 1}](${relative(reportDir, join(outDir, row.shot))})`;
+    const shot = row.shot ? `[${index + 1}](${relative(reportDir, join(outDir, row.shot))})` : String(index + 1);
     if (row.error) {
       lines.push(`| ${shot} | ${cell(row.name)} | ${row.kind} | ${cell(row.on)} | not measured: ${cell(row.error)} | | | |`);
       return;
@@ -151,12 +167,12 @@ function comparison(dark, light, threshold) {
 }
 
 export async function writeReport({ root, outDir, runs, measured, buildArgs }) {
-  const threshold = Number(process.env.AUDIT_STEP_THRESHOLD ?? DEFAULT_THRESHOLD);
-  const paths = sources(root, buildArgs);
+  const threshold = stepThreshold();
   const analysed = {};
   for (const [name, run] of Object.entries(runs)) {
-    const { palette } = await import(pathToFileURL(paths[name]).href);
-    analysed[name] = analyse(run, palette);
+    // Each run with the palette it was measured with (a run from before that was kept: today's)
+    run.palette ??= await readPalette(root, buildArgs, name);
+    analysed[name] = analyse(run, run.palette);
   }
 
   const reportPath = join(outDir, "report.md");
@@ -199,7 +215,7 @@ export async function writeReport({ root, outDir, runs, measured, buildArgs }) {
 
   for (const name of Object.keys(THEMES)) {
     if (!analysed[name]) continue;
-    const ramp = rampOf((await import(pathToFileURL(paths[name]).href)).palette);
+    const ramp = rampOf(runs[name].palette);
     out.push(
       `## ${THEMES[name].title}`,
       "",

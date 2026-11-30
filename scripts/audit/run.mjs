@@ -17,7 +17,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { decodePng, dominantColor } from "./png.mjs";
-import { writeReport } from "./report.mjs";
+import { readPalette, stepThreshold, writeReport } from "./report.mjs";
 import { scenes, start, states } from "./states.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -27,6 +27,12 @@ const THEME_NAMES = ["dark", "light"];
 const args = process.argv.slice(2);
 const requested = [...new Set(args.filter((arg) => THEME_NAMES.includes(arg)))];
 const buildArgs = args.filter((arg) => !THEME_NAMES.includes(arg));
+// Anything else is a theme source for the build, so a mistyped theme name would reach it as a path
+for (const arg of buildArgs) {
+  if (!existsSync(arg)) throw new Error(`${arg} is neither dark, light nor a file. Name a theme, or the path to armada.ts.`);
+}
+// Before the build, which would otherwise rewrite the plugin for nothing
+if (process.platform !== "darwin") throw new Error("This script drives the macOS build of Orca");
 const themeNames = requested.length > 0 ? requested : THEME_NAMES;
 // AUDIT_KEEP leaves the second Orca up after a theme, so there is no starting one for the next
 if (process.env.AUDIT_KEEP && requested.length !== 1) {
@@ -34,6 +40,7 @@ if (process.env.AUDIT_KEEP && requested.length !== 1) {
 }
 
 checkStates();
+stepThreshold();
 
 // The build, so the themes measured are the ones the sources give now
 execFileSync(
@@ -192,7 +199,7 @@ async function measure(page, themeName) {
   let scene = null;
   for (const [index, state] of states.entries()) {
     const shot = `${themeName}/${String(index + 1).padStart(2, "0")}-${slug(state.name)}.png`;
-    const result = { name: state.name, kind: state.kind, on: state.on, recipe: state.recipe ?? null, shot };
+    const result = { name: state.name, kind: state.kind, on: state.on, recipe: state.recipe ?? null };
     try {
       if (state.scene !== scene) {
         if (scene) await runSteps(page, scenes[scene].leave);
@@ -217,6 +224,7 @@ async function measure(page, themeName) {
       if (!baseRect) throw new Error(`Nothing matches the surface, ${describe(state.base)}`);
       const path = join(outDir, shot);
       await page.screenshot(path);
+      result.shot = shot;
       const image = decodePng(await readFile(path));
       const scale = image.width / width;
       const read = (rect) => {
@@ -238,7 +246,8 @@ async function measure(page, themeName) {
     } catch (error) {
       result.error = error.message.split("\n")[0];
       console.log(`  not measured: ${state.name}: ${result.error}`);
-      // The next state sets its scene up again
+      // Back out of the scene as it would be left, and set it up again for the next state
+      if (scene) await runSteps(page, scenes[scene].leave).catch(() => {});
       scene = null;
       await page.key("Escape").catch(() => {});
     } finally {
@@ -304,7 +313,9 @@ for (const name of themeNames) {
     await runSteps(page, start.steps);
     console.log(`${name}: measuring ${states.length} states`);
     const results = await measure(page, name);
-    await writeFile(join(outDir, `${name}.json`), JSON.stringify({ ...runInfo, theme: name, results }, null, 1) + "\n");
+    // The palette as it was measured: a later run of the other theme alone reads this one with it
+    const palette = await readPalette(root, buildArgs, name);
+    await writeFile(join(outDir, `${name}.json`), JSON.stringify({ ...runInfo, theme: name, palette, results }, null, 1) + "\n");
   } finally {
     page?.close();
     if (process.env.AUDIT_KEEP) {
