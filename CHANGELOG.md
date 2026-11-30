@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-11-30)
 
 - Armada Light, a light theme beside Armada: the app, the code in the editor and the terminal.
   Orca offers it as the light theme and Armada as the dark one.
