@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 (2026-11-30)
+
+- Armada Light, a light theme beside Armada: the app, the code in the editor and the terminal.
+  Orca offers it as the light theme and Armada as the dark one.
+- Armada: the right sidebar's edge is the color of the left sidebar's, a step quieter than
+  before. The dividers and outlines in the Agents panel are a step quieter with it.
+
 ## 1.1.1 (2026-11-23)
 
 - Cards are dark again, the color of the page behind them, and drawn by their outline. The
