@@ -15,13 +15,12 @@
 //
 // A selected row is a gray two steps darker than the frame. A hovered row or
 // button is a step darker (--accent, which is also the band on the editor's
-// current line and so is counted from white), except in the left sidebar,
-// where Orca hovers a row with the selection's gray, in part or whole. The
-// rows Orca paints with --sidebar-accent are blue, hovered or selected. The
-// current workspace is blue, as in the dark theme, and so is the active tab;
-// the active tab and the active tool of the right sidebar have a blue line
-// under them. The selection is blue130 (#A8C6F4), the IntelliJ
-// theme's.
+// current line and so is counted from white), except where Orca hovers a
+// sidebar's row with the selection's gray (--worktree-sidebar-accent or
+// --sidebar-accent), in part or whole. The current workspace is blue, as in
+// the dark theme, and so is the active tab; the active tab and the active
+// tool of the right sidebar have a blue line under them. The selection is
+// blue130 (#A8C6F4), the IntelliJ theme's.
 //
 // Orca drops a text and surface pair under its contrast floor and paints its
 // own colors instead; scripts/build-theme.mjs fails on one.
@@ -89,12 +88,13 @@ export const appTokens = (colors) => ({
   // The agent that has the focus, inside the current workspace's row. Also,
   // in the left sidebar, a selected or hovered bot chat and a workspace that
   // is being made; in the right sidebar's Agents panel, its switch, a hovered
-  // row and a search hit. The blue of the current workspace and the active
-  // tab, so the agent's row is a darker blue on its workspace: Orca mixes 12%
-  // of the text color into this for it. In the dark theme that row is the
-  // hover gray at 70% with the workspace's blue showing through, a recipe
+  // row and a search hit. Gray, as in the dark theme, and two steps from the
+  // frame as the dark theme's is from its shell: the selection's gray, the
+  // color of --worktree-sidebar-accent. Orca mixes 12% of the text color into
+  // it for the agent's row, a gray on the workspace's blue; in the dark theme
+  // that row is the hover gray at 70% with the blue showing through, a recipe
   // Orca has for dark themes only. Orca wants this opaque.
-  "--sidebar-accent": over(colors.blueTint15, colors.neutral160),
+  "--sidebar-accent": colors.neutral140,
   "--sidebar-accent-foreground": colors.neutral10,
   // The right sidebar's edge, the color of the left sidebar's. In the top row
   // both sides of this line are the frame's color, and a lighter line is lost
