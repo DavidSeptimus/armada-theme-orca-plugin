@@ -84,8 +84,10 @@ export async function connect(port) {
     throw new Error(`Timed out waiting for ${what}`);
   };
 
-  const key = async (keyName, { modifiers = 0, code = keyName, text } = {}) => {
-    const base = { key: keyName, code, modifiers };
+  // A shortcut Orca's main process handles needs the key's macOS code (nativeKeyCode): it reads
+  // the native event, which the page's key and code do not make
+  const key = async (keyName, { modifiers = 0, code = keyName, text, nativeKeyCode } = {}) => {
+    const base = { key: keyName, code, modifiers, nativeVirtualKeyCode: nativeKeyCode };
     await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", ...base, text });
     await send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
   };

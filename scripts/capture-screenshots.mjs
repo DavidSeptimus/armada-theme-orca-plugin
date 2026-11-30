@@ -412,8 +412,31 @@ const settingsPages = [
 const settingsItem = (label) =>
   `[...document.querySelectorAll("button")].find((element) => element.innerText.trim() === ${JSON.stringify(label)})`;
 
+// Cmd in the modifiers of a key sent over the DevTools protocol
+const CDP_META = 4;
+// kVK_ANSI_Comma
+const MAC_KEY_COMMA = 43;
+
+// The path above a settings page starts with this
+const settingsOpen = `[...document.querySelectorAll("nav")].some((nav) => nav.innerText.trim().startsWith("Settings"))`;
+
+// By Orca's Open Settings shortcut, Cmd-comma on a new profile, which Orca reads before the page
+// does and so works whatever has focus. The icon rail's last item changes between versions: up to
+// 1.4.274 it opened Settings, from 1.4.283 it opens a menu with Settings among other items. Before
+// that version the shortcut may be the menu bar's alone, which a key sent to the page does not
+// reach, so the rail's old Settings button is the way back.
+async function openSettings(page) {
+  await page.key(",", { modifiers: CDP_META, code: "Comma", nativeKeyCode: MAC_KEY_COMMA });
+  try {
+    await page.waitFor(settingsOpen, "Settings, opened by its shortcut", 5000);
+  } catch {
+    await page.clickOn(`document.querySelector("[data-app-rail-item=settings]")`, "the Settings button");
+    await page.waitFor(settingsOpen, "Settings, opened by its button");
+  }
+}
+
 async function shootSettings(page) {
-  await page.clickOn(`document.querySelector("[data-app-rail-item=settings]")`, "the Settings button");
+  await openSettings(page);
   for (const [name, label] of settingsPages) {
     // The navigation scrolls to the item with an animation, so a click by position can land on
     // the item that was there before
