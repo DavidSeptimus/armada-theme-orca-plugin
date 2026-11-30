@@ -164,6 +164,88 @@ the theme. `README.main.md` shows every subject in both themes.
 Orca's limits: a cover of at least 800×500 and at most 1024 KB, a screenshot of at least 1280×800
 and at most 1536 KB, 16:10 for both, and 8 MB for all pictures together.
 
+## State audit
+
+```sh
+npm run audit [-- dark|light] [-- <path to armada.ts> [<path to armada-light.ts>]]
+```
+
+This measures how strong each hover, selection, focus and quiet fill is against the surface under
+it, in both themes, so the light theme can be held to the dark one's rule: a hover or a selection
+about two steps of the gray ramp from its surface, as `neutral40` is from `neutral20` in Armada.
+
+It builds the plugin first (the paths are as for `npm run build`). Then, for each theme, it starts
+a second, hidden Orca the way `npm run screenshots` does (`scripts/hidden-orca.mjs`), on a
+throwaway profile under `~/.cache/armada-orca-audit` and debugging port 9334, so it never touches
+the Orca you work in, its settings or its plugins, and can run beside a capture. The window opens
+a file and a chat with the fake agent. The audit goes through the states in
+`scripts/audit/states.mjs`, brings each about (a hover, a menu, a page of Settings), takes a
+screenshot, and reads two colors off it: the fill, and the surface under it. Each is the color most
+pixels of its region have, so text and icons do not count.
+
+Everything it writes goes to `build/audit/`, which git ignores:
+
+- `report.md`: a table per theme with each state, the surface it is on, the painted fill and the
+  surface's color (with the palette's name where it is a palette color), the WCAG contrast between
+  them, and their distance in steps of the theme's gray ramp (white and its `neutral` colors). The
+  distance is a whole number where both colors are on the ramp. Where either is not, as with Orca's
+  mixes, it is a fraction (≈1.4), placing each color between the two ramp colors it falls between
+  by contrast. "(?)" marks a reading where under half the region was one color.
+- The same report's comparison of Armada Light with Armada, state by state. Light grays sit closer
+  together in contrast than dark ones, so the steps are compared, not the ratios. A state is
+  flagged when its distance in Armada Light is more than **0.75 of a step** from Armada's. Orca's
+  recipes that take no color from either theme (a few percent of the text color over the frame, on
+  the icon rail and the left sidebar's search box) come out up to 0.6 of a step apart, from the
+  spacing of the two ramps alone; past 0.75 the difference is one of the themes' choices.
+  `AUDIT_STEP_THRESHOLD=0.5` sets another threshold.
+- `dark.json` and `light.json`: each state's colors, regions and screenshot, with the date, the
+  Orca version and the commit. With `dark` or `light`, only that theme is measured, and the
+  comparison takes the other from the last run that measured it.
+- `dark/` and `light/`: the screenshot each state was read from, numbered as in the report.
+
+`AUDIT_KEEP=1 npm run audit -- dark` leaves the hidden Orca up afterwards, to look at with Chrome's
+DevTools (`chrome://inspect`, with `localhost:9334` added as a target). `AUDIT_DEBUG_PORT` and
+`AUDIT_PROJECT_DIR` move it elsewhere. macOS only, like the screenshots.
+
+### Adding a state
+
+A state is an object in `states` in `scripts/audit/states.mjs`; the head of that file has the full
+vocabulary. For a hovered row of a new panel in the right sidebar:
+
+```js
+{
+  name: "Ports panel: hovered row",
+  kind: "hover",                // hover, selected, focused or quiet
+  scene: "ports",               // a scene from `scenes`, below
+  on: "frame",                  // the surface, for the report
+  recipe: "--sidebar-accent",   // how Orca paints it, if known
+  fill: { css: "[data-port-row]", text: "3000" },
+  base: { css: "[data-port-row]", text: "3000", side: "below", gap: 8, size: 6 },
+  hover: true,
+},
+```
+
+`fill` and `base` are regions: an element, found by a CSS selector and, if need be, its text, less
+a few pixels on each side (`inset`), or a strip outside it (`side`, `gap`, `size`). The surface is
+usually best read from a strip of the surface beside the element, clear of shadows.
+
+A state on a surface no scene shows needs a scene: steps that open it (`click`, `press`, `key`,
+`openSettings`, `scroll`, `waitFor`, `sleep`) and steps that close it again. For the example:
+
+```js
+ports: {
+  setup: [{ click: 'button[aria-label^="Ports"]' }, { waitFor: "[data-port-row]" }],
+  leave: [{ key: "Escape" }],
+},
+```
+
+What a fresh profile cannot show (a bot, a workspace being made) can be a probe: an element with
+Orca's own classes, placed on the real surface so Orca's CSS paints it there. The states of the left
+sidebar's bots are examples.
+
+Then run `npm run audit -- dark`, and check that state's screenshot in `build/audit/dark/` and that
+its reading has no "(?)".
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
