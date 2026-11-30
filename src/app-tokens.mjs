@@ -51,7 +51,9 @@ export const appTokens = (colors) => ({
   "--sidebar-primary-foreground": colors.white,
   "--sidebar-accent": colors.neutral30,
   "--sidebar-accent-foreground": colors.neutral140,
-  "--sidebar-border": colors.neutral40,
+  // The right sidebar's edge, the color of the left sidebar's: that one is the
+  // center's border in --border. Also the right sidebar's own dividers.
+  "--sidebar-border": colors.neutral30,
   "--sidebar-ring": colors.blue90,
 
   // The left workspace sidebar
