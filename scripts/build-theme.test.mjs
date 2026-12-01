@@ -56,3 +56,37 @@ test("a `.begin`/`.end` scope that names no language is kept with the shared sco
     all.filter((scope) => !clojure.includes(scope)),
   );
 });
+
+test("a word seen before another segment only in a redundant selector is still no language", () => {
+  const properties = [
+    "support.variable.property",
+    "variable.other.property",
+    "variable.object.property",
+  ];
+  const clojure = [
+    "entity.global.clojure",
+    "meta.symbol.clojure",
+    "constant.keyword.clojure",
+  ];
+  const tokenColors = [
+    rule("comment", "#909194"),
+    rule("variable", "#e0e1e4"),
+    rule(properties, "#af9cff"),
+    // The one place `property` comes before another segment. Its color is
+    // its parent's, so the build drops it as redundant.
+    rule("support.variable.property.process", "#af9cff"),
+    rule(clojure, "#ebc88d"),
+  ];
+  const all = keptScopes(tokenColors, () => true);
+  assert.ok(!all.includes("support.variable.property.process"), "the inner selector is dropped");
+  const budget = all.length - clojure.length;
+  const kept = keptScopes(
+    tokenColors,
+    (rules) => rules.flatMap((r) => r.scope).length <= budget,
+  );
+
+  assert.deepEqual(
+    kept,
+    all.filter((scope) => !clojure.includes(scope)),
+  );
+});

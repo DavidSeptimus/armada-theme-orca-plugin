@@ -458,6 +458,12 @@ export function compactTokenColors(
     }
   }
 
+  // Every segment that comes before another in a selector of the theme's,
+  // taken before redundant selectors are dropped: see knownSuffix below
+  const inner = new Set(
+    [...styles.keys()].flatMap((selector) => selector.split(".").slice(0, -1)),
+  );
+
   // Deepest first: a dropped selector's children then resolve through the
   // same parent it did.
   const byDepth = [...styles.keys()].sort(
@@ -522,9 +528,6 @@ export function compactTokenColors(
   // such as `begin` in `punctuation.definition.parameters.begin.bracket.round.php`
   // names a part of the code, and a selector it ends is a shared one.
   const knownSuffix = new Set(LANGUAGE_ORDER);
-  const inner = new Set(
-    [...styles.keys()].flatMap((selector) => selector.split(".").slice(0, -1)),
-  );
   for (const selector of styles.keys()) {
     const parts = selector.split(".");
     if (parts.length > 2) {
@@ -692,7 +695,10 @@ async function build({ id, file, source, appTokens, tokenColors }) {
 }
 
 // Run, not imported: the tests import compactTokenColors
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   await main();
 }
 
