@@ -368,6 +368,9 @@ const LANGUAGE_ORDER = [
   "cs",
   "ruby",
   "php",
+  // A handful of scopes. Unnamed, a third `.elixir` scope would file them
+  // with the other languages, which are cut whole.
+  "elixir",
   "java",
   "kotlin",
 ];
