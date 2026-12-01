@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 (2026-12-01)
 
 - Armada Light: in a Markdown file's code blocks, the marks around code embedded in a string or
   a page, such as a Ruby `#{ }`, and a shell command's backticks are the text color, no longer
