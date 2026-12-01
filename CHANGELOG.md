@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Armada Light: in a Markdown file's code blocks, the `#{` and `}` of a Ruby interpolation and
+  a shell command's backticks are the text color, no longer string green, and Go function calls
+  are violet like other calls. Both themes carry Tachi Code's newer colors for string
+  interpolation, which only a syntax plugin's languages read; nothing else changes in Orca.
+
 ## 1.3.0 (2026-12-01)
 
 - Menus have their separators and outline back in Armada, and dialogs their outline: Orca
