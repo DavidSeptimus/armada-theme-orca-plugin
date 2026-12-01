@@ -230,6 +230,9 @@ const BORDERS = [
   "--worktree-sidebar-active-border",
   "--split-divider",
   "--split-divider-hover",
+  "--floating-border",
+  "--menu-separator",
+  "--worktree-sidebar-section-divider",
 ];
 const BORDER_MIN_ALPHA = 0.05;
 /** The app tokens in lower case, checked. Throws on a pair Orca would drop. */

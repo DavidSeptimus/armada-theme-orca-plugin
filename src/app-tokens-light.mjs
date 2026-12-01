@@ -48,6 +48,11 @@ export const appTokens = (colors) => ({
   // Menus are white in Armada Light, with a border
   "--popover": colors.white,
   "--popover-foreground": colors.neutral10,
+  // The outline of menus, popovers, dialogs and the command palette: Tachi
+  // Code's menu.border
+  "--floating-border": colors.neutral140,
+  // The lines between groups in a menu: Tachi Code's menu.separatorBackground
+  "--menu-separator": colors.neutral140,
   "--primary": colors.blue90,
   "--primary-foreground": colors.white,
   "--secondary": colors.neutral140,
@@ -111,6 +116,9 @@ export const appTokens = (colors) => ({
   "--worktree-sidebar-accent": colors.neutral140,
   "--worktree-sidebar-accent-foreground": colors.neutral10,
   "--worktree-sidebar-border": colors.neutral140,
+  // The line between Bots and Projects, as the sidebar's other lines. Orca's
+  // own gray there is darker than every other line in the frame.
+  "--worktree-sidebar-section-divider": colors.neutral140,
   // Orca draws the ring of the selected settings item at a quarter of this
   // color's opacity, a gray stroke around its tile. Focus rings in the
   // workspace sidebar take it too.
