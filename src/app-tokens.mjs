@@ -20,6 +20,11 @@ export const appTokens = (colors) => ({
   "--card-foreground": colors.neutral140,
   "--popover": colors.neutral30,
   "--popover-foreground": colors.neutral140,
+  // The outline of menus, popovers, dialogs and the command palette: Tachi
+  // Code's menu.border. --border is the menu's own color and is lost on it.
+  "--floating-border": colors.neutral40,
+  // The lines between groups in a menu: Tachi Code's menu.separatorBackground
+  "--menu-separator": colors.neutral50,
   // White, not the body text: neutral140 on blue90 is under 4.5:1
   "--primary": colors.blue90,
   "--primary-foreground": colors.white,
@@ -51,8 +56,8 @@ export const appTokens = (colors) => ({
   "--sidebar-primary-foreground": colors.white,
   "--sidebar-accent": colors.neutral30,
   "--sidebar-accent-foreground": colors.neutral140,
-  // The right sidebar's edge, the color of the left sidebar's: that one is the
-  // center's border in --border. Also the right sidebar's own dividers.
+  // The right sidebar's edge, the color of the left sidebar's edge
+  // (--worktree-sidebar-border). Also the right sidebar's own dividers.
   "--sidebar-border": colors.neutral30,
   "--sidebar-ring": colors.blue90,
 
@@ -63,7 +68,14 @@ export const appTokens = (colors) => ({
   // ring of --worktree-sidebar-ring around it. Orca wants it opaque.
   "--worktree-sidebar-accent": colors.neutral30,
   "--worktree-sidebar-accent-foreground": colors.neutral140,
-  "--worktree-sidebar-border": colors.neutral40,
+  // The left sidebar's edge beside the workspace, which matches the right
+  // sidebar's (--sidebar-border), and the lines inside the left sidebar: the
+  // edge of the strip of icons, the hidden projects, the toolbar at the bottom.
+  // Orca draws all of them with this one token, so the inner lines take the
+  // edge's quieter color.
+  "--worktree-sidebar-border": colors.neutral30,
+  // The line between Bots and Projects, as the sidebar's other lines
+  "--worktree-sidebar-section-divider": colors.neutral30,
   // Orca draws the ring of the selected settings item at a quarter of this
   // color's opacity. blue130 at a quarter is as light as the current
   // workspace row's border (blueTint50); blue90 at a quarter is half that.

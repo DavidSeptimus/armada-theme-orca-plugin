@@ -92,6 +92,9 @@ const TRANSLUCENT = {
   "--input": "--background",
   "--sidebar-border": "--sidebar",
   "--worktree-sidebar-border": "--worktree-sidebar",
+  "--worktree-sidebar-section-divider": "--worktree-sidebar",
+  "--floating-border": "--popover",
+  "--menu-separator": "--popover",
   "--worktree-sidebar-active": "--worktree-sidebar",
   "--worktree-sidebar-active-border": "--worktree-sidebar",
   "--host-badge": "--worktree-sidebar",
@@ -230,6 +233,9 @@ const BORDERS = [
   "--worktree-sidebar-active-border",
   "--split-divider",
   "--split-divider-hover",
+  "--floating-border",
+  "--menu-separator",
+  "--worktree-sidebar-section-divider",
 ];
 const BORDER_MIN_ALPHA = 0.05;
 /** The app tokens in lower case, checked. Throws on a pair Orca would drop. */
