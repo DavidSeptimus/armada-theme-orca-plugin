@@ -90,3 +90,32 @@ test("a word seen before another segment only in a redundant selector is still n
     all.filter((scope) => !clojure.includes(scope)),
   );
 });
+
+test("a language with fewer than three selectors ranks below the listed languages", () => {
+  const kotlin = [
+    "entity.name.function.kotlin",
+    "meta.annotation.kotlin",
+    "variable.language.this.kotlin",
+  ];
+  // Haskell ends only two selectors, too few to be found by count
+  const haskell = ["storage.type.haskell", "variable.other.generic-type.haskell"];
+  const tokenColors = [
+    rule("comment", "#909194"),
+    rule("punctuation", "#e0e1e4"),
+    rule("punctuation.section.embedded", "#82d2ce"),
+    rule(kotlin, "#a8cc7c"),
+    rule(haskell, "#e09b70"),
+  ];
+  // Room for every scope but Haskell's
+  const all = keptScopes(tokenColors, () => true);
+  const budget = all.length - haskell.length;
+  const kept = keptScopes(
+    tokenColors,
+    (rules) => rules.flatMap((r) => r.scope).length <= budget,
+  );
+
+  assert.deepEqual(
+    kept,
+    all.filter((scope) => !haskell.includes(scope)),
+  );
+});
