@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compactTokenColors } from "./build-theme.mjs";
+
+const rule = (scope, foreground) => ({ scope, settings: { foreground } });
+
+const keptScopes = (tokenColors, fits) =>
+  compactTokenColors(tokenColors, new Set(), "#1e1e1e", "#e0e1e4", fits)
+    .rules.flatMap((r) => r.scope)
+    .sort();
+
+test("a `.begin`/`.end` scope that names no language is kept with the shared scopes", () => {
+  const delimiters = [
+    "punctuation.section.embedded.begin",
+    "punctuation.section.embedded.end",
+    "punctuation.definition.string.begin",
+    "punctuation.definition.string.end",
+    "keyword.other.template.begin",
+    "keyword.other.template.end",
+  ];
+  // Clojure is in no tier of its own, so it falls in "other languages"
+  const clojure = [
+    "entity.global.clojure",
+    "meta.symbol.clojure",
+    "constant.keyword.clojure",
+  ];
+  const tokenColors = [
+    rule("comment", "#909194"),
+    rule("string", "#a8cc7c"),
+    rule("punctuation", "#e0e1e4"),
+    rule(delimiters, "#82d2ce"),
+    // `begin` and `end` sit inside a PHP scope, before its language
+    rule(
+      [
+        "punctuation.definition.parameters.begin.bracket.round.php",
+        "punctuation.definition.parameters.end.bracket.round.php",
+      ],
+      "#e09b70",
+    ),
+    rule(clojure, "#af9cff"),
+  ];
+  // Room for every scope but Clojure's
+  const all = keptScopes(tokenColors, () => true);
+  const budget = all.length - clojure.length;
+  const kept = keptScopes(
+    tokenColors,
+    (rules) => rules.flatMap((r) => r.scope).length <= budget,
+  );
+
+  for (const scope of delimiters) {
+    assert.ok(kept.includes(scope), `${scope} is kept`);
+  }
+  // Clojure is still a language: its tier, and only it, is cut
+  assert.deepEqual(
+    kept,
+    all.filter((scope) => !clojure.includes(scope)),
+  );
+});

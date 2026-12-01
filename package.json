@@ -16,6 +16,7 @@
   "scripts": {
     "build": "node --experimental-strip-types scripts/build-theme.mjs",
     "validate": "orca plugin validate .",
+    "test": "node --test",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "audit": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/audit/run.mjs",
     "cover": "node scripts/compose-cover.mjs",

@@ -12,7 +12,7 @@
 // colors from its own source. A theme's code colors are cut down to what Orca
 // reads and to Orca's 16 KiB limit on a theme file; see compactTokenColors
 // below.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { appTokens } from "../src/app-tokens.mjs";
@@ -429,7 +429,7 @@ function groupRules(styles) {
  *     belong to no one language, then each language in LANGUAGE_ORDER, then
  *     the rest. A language is added whole or not at all.
  */
-function compactTokenColors(
+export function compactTokenColors(
   tokenColors,
   alwaysKept,
   editorBackground,
@@ -681,37 +681,44 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   };
 }
 
-const built = [];
-for (const variant of VARIANTS) {
-  built.push(await build(variant));
+// Run, not imported: the tests import compactTokenColors
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
 }
 
-const manifest = {
-  manifestVersion: 2,
-  id: pkg.name,
-  publisher: pkg.publisher,
-  name: pkg.displayName,
-  version: pkg.version,
-  execution: "data",
-  description: pkg.description,
-  license: pkg.license,
-  repository: pkg.repository.url.replace(/\.git$/, ""),
-  engines: { orca: pkg.engines.orca },
-  cover,
-  screenshots,
-  contributes: {
-    themes: built.map((entry) => entry.theme),
-    terminalThemes: built.map((entry) => entry.terminalTheme),
-  },
-  capabilities: [],
-};
+async function main() {
+  const built = [];
+  for (const variant of VARIANTS) {
+    built.push(await build(variant));
+  }
 
-mkdirSync(resolve(root, "themes"), { recursive: true });
-mkdirSync(resolve(root, "terminal"), { recursive: true });
-const files = {
-  ...Object.assign({}, ...built.map((entry) => entry.files)),
-  "orca-plugin.json": JSON.stringify(manifest, null, 2) + "\n",
-};
-for (const [path, content] of Object.entries(files)) {
-  writeFileSync(resolve(root, path), content);
+  const manifest = {
+    manifestVersion: 2,
+    id: pkg.name,
+    publisher: pkg.publisher,
+    name: pkg.displayName,
+    version: pkg.version,
+    execution: "data",
+    description: pkg.description,
+    license: pkg.license,
+    repository: pkg.repository.url.replace(/\.git$/, ""),
+    engines: { orca: pkg.engines.orca },
+    cover,
+    screenshots,
+    contributes: {
+      themes: built.map((entry) => entry.theme),
+      terminalThemes: built.map((entry) => entry.terminalTheme),
+    },
+    capabilities: [],
+  };
+
+  mkdirSync(resolve(root, "themes"), { recursive: true });
+  mkdirSync(resolve(root, "terminal"), { recursive: true });
+  const files = {
+    ...Object.assign({}, ...built.map((entry) => entry.files)),
+    "orca-plugin.json": JSON.stringify(manifest, null, 2) + "\n",
+  };
+  for (const [path, content] of Object.entries(files)) {
+    writeFileSync(resolve(root, path), content);
+  }
 }
