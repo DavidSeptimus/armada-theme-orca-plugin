@@ -543,7 +543,7 @@ export function compactTokenColors(
     }
   }
   const otherLanguages = [...unlisted]
-    .sort(([a, m], [b, n]) => m - n || a.localeCompare(b))
+    .sort(([a, m], [b, n]) => m - n || (a < b ? -1 : a > b ? 1 : 0))
     .map(([language]) => language);
   const reachesBuiltIn = (selector) =>
     BUILT_IN_SCOPES.some((scope) => isWithin(scope, selector));

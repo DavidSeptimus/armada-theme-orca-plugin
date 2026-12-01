@@ -3,36 +3,66 @@
 //
 //   npm run grammar-names [-- <path to tachi-code>]
 //
-// A name is listed when it is both a language's id or alias and the last
-// segment of one of its grammars' scope names, so `swift` (source.swift) is
-// listed. `basic` (text.html.basic) is not a language's name, and `regexp`
-// (source.regexp.python) is not the end of its grammar's scope name: neither
-// is listed. Run it when Tachi Code moves to a new Shiki.
-import { readFileSync, writeFileSync } from "node:fs";
+// A name is the last segment of a grammar's scope name that the grammar's
+// own rules also end their scopes with: `swift` (source.swift, whose rules
+// name `support.type.swift` and the like) is listed. `r` (source.r) is not,
+// as R's rules don't end their scopes with it, so no theme selector would.
+// Run it when Tachi Code moves to a new Shiki.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const tachiCode = resolve(process.argv[2] ?? resolve(root, "../tachi-code"));
 const shikiDir = resolve(tachiCode, "node_modules/shiki");
+if (!existsSync(shikiDir)) {
+  console.error(`No Shiki at ${shikiDir}. Name the Tachi Code checkout: npm run grammar-names -- <path to tachi-code>`);
+  process.exit(1);
+}
 const { version } = JSON.parse(readFileSync(resolve(shikiDir, "package.json"), "utf8"));
 const { bundledLanguagesInfo } = await import(
   pathToFileURL(resolve(shikiDir, "dist/index.mjs")).href
 );
 
-const names = new Set();
-const scopeEnds = new Set();
-for (const language of bundledLanguagesInfo) {
-  names.add(language.id);
-  for (const alias of language.aliases ?? []) {
-    names.add(alias);
+/** Every scope a grammar's rules name, captures and repository included. */
+function scopesNamed(node, out = new Set()) {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      scopesNamed(item, out);
+    }
+  } else if (node && typeof node === "object") {
+    for (const [key, value] of Object.entries(node)) {
+      if ((key === "name" || key === "contentName") && typeof value === "string") {
+        for (const scope of value.split(/\s+/).filter(Boolean)) {
+          out.add(scope);
+        }
+      } else {
+        scopesNamed(value, out);
+      }
+    }
   }
-  const { default: grammars } = await language.import();
-  for (const grammar of grammars) {
-    scopeEnds.add(grammar.scopeName.split(".").at(-1));
+  return out;
+}
+
+const grammars = new Map();
+for (const language of bundledLanguagesInfo) {
+  const { default: loaded } = await language.import();
+  for (const grammar of loaded) {
+    grammars.set(grammar.scopeName, grammar);
   }
 }
-const listed = [...names].filter((name) => scopeEnds.has(name)).sort();
+const names = new Set();
+for (const [rootScope, grammar] of grammars) {
+  const last = rootScope.split(".").at(-1);
+  const { name, scopeName, ...rules } = grammar;
+  // A rule may name another grammar's root (`text.html.basic` around
+  // embedded HTML), which says nothing of this grammar's own scopes
+  const own = [...scopesNamed(rules)].filter((scope) => !grammars.has(scope));
+  if (own.some((scope) => scope.endsWith(`.${last}`))) {
+    names.add(last);
+  }
+}
+const listed = [...names].sort();
 
 const lines = [];
 let line = " ";

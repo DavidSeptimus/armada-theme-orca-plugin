@@ -18,7 +18,7 @@ test("a `.begin`/`.end` scope that names no language is kept with the shared sco
     "keyword.other.template.begin",
     "keyword.other.template.end",
   ];
-  // Clojure is in no tier of its own, so it falls in "other languages"
+  // Clojure is not in LANGUAGE_ORDER, so its tier comes after every listed one
   const clojure = [
     "entity.global.clojure",
     "meta.symbol.clojure",
@@ -97,7 +97,8 @@ test("a language with fewer than three selectors ranks below the listed language
     "meta.annotation.kotlin",
     "variable.language.this.kotlin",
   ];
-  // Haskell ends only two selectors, too few to be found by count
+  // Haskell ends only two selectors, too few to be found by count: only its
+  // name in src/grammar-names.mjs marks them as Haskell's
   const haskell = ["storage.type.haskell", "variable.other.generic-type.haskell"];
   const tokenColors = [
     rule("comment", "#909194"),
