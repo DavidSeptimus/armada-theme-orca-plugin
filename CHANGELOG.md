@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-01)
 
 - Menus have their separators and outline back in Armada, and dialogs their outline: Orca
   1.4.284 drew them in the menu's own color. Armada Light sets the same grays it had.
