@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- In a Markdown file's JavaScript and TypeScript code blocks, a template string's `${ }` are
+  the text color in both themes, no longer Orca's blue. In Armada, a property after a dot is
+  violet there, and a built-in one such as `length` the text color, no longer Orca's light
+  blue. Armada: a Swift `\(` in a code block is cyan.
+
 ## 1.3.1 (2026-12-01)
 
 - Armada Light: in a Markdown file's code blocks, the marks around code embedded in a string or

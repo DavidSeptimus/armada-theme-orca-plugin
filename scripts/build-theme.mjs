@@ -516,15 +516,25 @@ export function compactTokenColors(
     ]),
     ["other languages", () => true],
   ];
-  // A last segment that is a language's own: one seen on a `source.*` or
-  // `text.*` selector, or named in LANGUAGE_ORDER.
+  // A last segment that is a language's own: one named in LANGUAGE_ORDER, or
+  // one that ends at least three selectors and never comes before another
+  // segment. A grammar's name is the last segment of its scopes, so a word
+  // such as `begin` in `punctuation.definition.parameters.begin.bracket.round.php`
+  // names a part of the code, and a selector it ends is a shared one.
   const knownSuffix = new Set(LANGUAGE_ORDER);
+  const inner = new Set(
+    [...styles.keys()].flatMap((selector) => selector.split(".").slice(0, -1)),
+  );
   for (const selector of styles.keys()) {
     const parts = selector.split(".");
     if (parts.length > 2) {
       const last = parts.at(-1);
       const count = [...styles.keys()].filter((s) => s.endsWith(`.${last}`)).length;
-      if (count >= 3 && !BUILT_IN_SCOPES.some((scope) => scope.endsWith(`.${last}`) || scope === last)) {
+      if (
+        count >= 3 &&
+        !inner.has(last) &&
+        !BUILT_IN_SCOPES.some((scope) => scope.endsWith(`.${last}`) || scope === last)
+      ) {
         knownSuffix.add(last);
       }
     }
