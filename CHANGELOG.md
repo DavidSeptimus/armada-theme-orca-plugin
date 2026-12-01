@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 (2026-12-01)
+
+- Menus have their separators and outline back in Armada, and dialogs their outline: Orca
+  1.4.284 drew them in the menu's own color. Armada Light sets the same grays it had.
+- The line between Bots and Projects in the left sidebar is the color of the sidebar's other
+  lines, in both themes.
+- Armada: the left sidebar's edge is the color of the right sidebar's again, which Orca 1.4.284
+  changed. The lines inside the left sidebar are a step quieter with it.
+
 ## 1.2.0 (2026-11-30)
 
 - Armada Light, a light theme beside Armada: the app, the code in the editor and the terminal.
