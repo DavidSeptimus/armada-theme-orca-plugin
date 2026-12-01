@@ -6,9 +6,9 @@
   the text color in both themes, no longer Orca's blue. In Armada, a property after a dot is
   violet there, and a built-in one such as `length` the text color, no longer Orca's light
   blue. Armada: a Swift `\(` in a code block is cyan.
-- Armada no longer carries its Kotlin-only code colors, to stay within Orca's size limit for a
-  theme file. Orca's own Kotlin highlighting doesn't read them; a syntax plugin that highlights
-  Kotlin did.
+- Armada no longer carries its few Elm, Haskell, HCL and Makefile code colors, to stay within
+  Orca's size limit for a theme file. Orca's own highlighting of those languages and its
+  Markdown code blocks don't read them; a syntax plugin that highlights them did.
 
 ## 1.3.1 (2026-12-01)
 
