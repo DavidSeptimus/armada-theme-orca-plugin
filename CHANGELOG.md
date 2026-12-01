@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 (2026-12-01)
+
+- Armada Light: in a Markdown file's code blocks, the marks around code embedded in a string or
+  a page, such as a Ruby `#{ }`, and a shell command's backticks are the text color, no longer
+  string green. Go and PHP function names are violet like calls.
+- Both themes carry Tachi Code's newer colors for string interpolation. Outside Markdown code
+  blocks, only languages a syntax plugin highlights read them.
+
 ## 1.3.0 (2026-12-01)
 
 - Menus have their separators and outline back in Armada, and dialogs their outline: Orca
