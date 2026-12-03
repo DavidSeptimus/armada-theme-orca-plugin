@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Armada Light: a link in a file a syntax plugin highlights, such as the source URL in a
+  Cooklang recipe, is the blue of Markdown links, no longer string green. In both themes such a
+  link is underlined like a Markdown link, also where it isn't a web address Orca underlines on
+  its own.
 - In a Markdown file's JavaScript and TypeScript code blocks, a template string's `${ }` are
   the text color in both themes, no longer Orca's blue. In Armada, a property after a dot is
   violet there, and a built-in one such as `length` the text color, no longer Orca's light

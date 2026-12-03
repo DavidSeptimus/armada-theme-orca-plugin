@@ -31,4 +31,11 @@ export const tokenColors = (colors) => [
   // Decorators, as entity.name.function.decorator.python: Monaco's Python
   // reports one as `tag`
   { scope: "tag.python", settings: { foreground: colors.lime } },
+  // Links, as markup.underline.link.markdown. Orca reads a syntax plugin's
+  // links (Monaco's `string.link`) through this scope, which Armada Light
+  // colors for Markdown alone. Underlined, as Orca's Markdown shows them.
+  {
+    scope: "markup.underline.link",
+    settings: { foreground: colors.blue70, fontStyle: "underline" },
+  },
 ];
