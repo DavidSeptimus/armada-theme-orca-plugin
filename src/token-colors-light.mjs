@@ -38,4 +38,8 @@ export const tokenColors = (colors) => [
     scope: "markup.underline.link",
     settings: { foreground: colors.blue70, fontStyle: "underline" },
   },
+  // Punctuation, as editor.foreground. Orca reads Monaco's `delimiter`
+  // through this scope, and Armada Light has no rule for it, so brackets and
+  // separators took the base theme's delimiter color.
+  { scope: "punctuation", settings: { foreground: colors.neutral10 } },
 ];

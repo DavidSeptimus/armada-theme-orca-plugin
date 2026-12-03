@@ -6,6 +6,13 @@
   Cooklang recipe, is the blue of Markdown links, no longer string green. In both themes such a
   link is underlined like a Markdown link, also where it isn't a web address Orca underlines on
   its own.
+- Brackets, commas and other punctuation are the text color in both themes, a shade apart from
+  Orca's own. In a Markdown file's code blocks, a regular expression's brackets are the text
+  color, no longer orange in Armada or red in Armada Light. The rule also frees room in the
+  theme file: Java code blocks there get the theme's own Java colors in both themes, and PHP
+  code blocks in Armada get Armada's PHP colors, which neither had before. Armada drops its
+  INI, MDX and Sass colors (one each) to make the room; Armada Light gains its Groovy, Clojure,
+  HLSL, Unison and XI colors. Only a syntax plugin that highlights those languages reads them.
 - In a Markdown file's JavaScript and TypeScript code blocks, a template string's `${ }` are
   the text color in both themes, no longer Orca's blue. In Armada, a property after a dot is
   violet there, and a built-in one such as `length` the text color, no longer Orca's light
