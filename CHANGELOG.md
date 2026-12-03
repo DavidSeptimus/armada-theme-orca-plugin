@@ -20,6 +20,7 @@
 - Armada no longer carries its few Elm, Haskell, HCL and Makefile code colors, to stay within
   Orca's size limit for a theme file. Orca's own highlighting of those languages and its
   Markdown code blocks don't read them; a syntax plugin that highlights them did.
+- LICENSE has the standard MIT License text word for word, with its `MIT License` title line.
 
 ## 1.3.1 (2026-12-01)
 
