@@ -12,11 +12,12 @@
 // colors from its own source. A theme's code colors are cut down to what Orca
 // reads and to Orca's 16 KiB limit on a theme file; see compactTokenColors
 // below.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { appTokens } from "../src/app-tokens.mjs";
 import { appTokens as lightAppTokens } from "../src/app-tokens-light.mjs";
+import { grammarNames } from "../src/grammar-names.mjs";
 import { tokenColors } from "../src/token-colors.mjs";
 import { tokenColors as lightTokenColors } from "../src/token-colors-light.mjs";
 
@@ -368,9 +369,10 @@ const LANGUAGE_ORDER = [
   "cs",
   "ruby",
   "php",
-  // A handful of scopes. Unnamed, a third `.elixir` scope would file them
-  // with the other languages, which are cut whole.
+  // A handful of scopes each, which Orca shows in a Markdown file's code
+  // blocks. Unnamed, they would come after Java and Kotlin, which it doesn't.
   "elixir",
+  "swift",
   "java",
   "kotlin",
 ];
@@ -425,11 +427,11 @@ function groupRules(styles) {
  *     dropped: its parent scope already colors it.
  *  4. What is left is added in order of what it reaches until the file is
  *     full: the theme's Orca-only rules, the scopes Orca's built-in languages
- *     read, then the scopes that
- *     belong to no one language, then each language in LANGUAGE_ORDER, then
- *     the rest. A language is added whole or not at all.
+ *     read, then the scopes that belong to no one language, then each
+ *     language in LANGUAGE_ORDER, then each other language, fewest selectors
+ *     first. A language is added whole or not at all.
  */
-function compactTokenColors(
+export function compactTokenColors(
   tokenColors,
   alwaysKept,
   editorBackground,
@@ -457,6 +459,12 @@ function compactTokenColors(
       styles.set(selector, style);
     }
   }
+
+  // Every segment that comes before another in a selector of the theme's,
+  // taken before redundant selectors are dropped: see knownSuffix below
+  const inner = new Set(
+    [...styles.keys()].flatMap((selector) => selector.split(".").slice(0, -1)),
+  );
 
   // Deepest first: a dropped selector's children then resolve through the
   // same parent it did.
@@ -500,35 +508,54 @@ function compactTokenColors(
     }
   }
 
-  const languageOf = (selector) => {
-    const last = selector.split(".").at(-1);
-    return LANGUAGE_ORDER.includes(last) ? last : undefined;
-  };
-  const reachesBuiltIn = (selector) =>
-    BUILT_IN_SCOPES.some((scope) => isWithin(scope, selector));
-  const tiers = [
-    ["Orca's own rules", (s) => alwaysKept.has(s)],
-    ["built-in languages", (s) => reachesBuiltIn(s)],
-    ["shared scopes", (s) => !knownSuffix.has(s.split(".").at(-1))],
-    ...LANGUAGE_ORDER.map((language) => [
-      language,
-      (s) => languageOf(s) === language,
-    ]),
-    ["other languages", () => true],
-  ];
-  // A last segment that is a language's own: one seen on a `source.*` or
-  // `text.*` selector, or named in LANGUAGE_ORDER.
-  const knownSuffix = new Set(LANGUAGE_ORDER);
+  // A last segment that is a language's own: one named in LANGUAGE_ORDER or
+  // in src/grammar-names.mjs, or, for a language Shiki lacks, one that ends at
+  // least three selectors and never comes before another segment. A grammar's
+  // name is the last segment of its scopes, so a word such as `begin` in
+  // `punctuation.definition.parameters.begin.bracket.round.php` names a part
+  // of the code, and a selector it ends is a shared one.
+  const knownSuffix = new Set([...LANGUAGE_ORDER, ...grammarNames]);
   for (const selector of styles.keys()) {
     const parts = selector.split(".");
     if (parts.length > 2) {
       const last = parts.at(-1);
       const count = [...styles.keys()].filter((s) => s.endsWith(`.${last}`)).length;
-      if (count >= 3 && !BUILT_IN_SCOPES.some((scope) => scope.endsWith(`.${last}`) || scope === last)) {
+      if (
+        count >= 3 &&
+        !inner.has(last) &&
+        !BUILT_IN_SCOPES.some((scope) => scope.endsWith(`.${last}`) || scope === last)
+      ) {
         knownSuffix.add(last);
       }
     }
   }
+  const languageOf = (selector) => {
+    const last = selector.split(".").at(-1);
+    return knownSuffix.has(last) ? last : undefined;
+  };
+  // The languages LANGUAGE_ORDER doesn't name come after it, each a tier of
+  // its own, fewest selectors first, so the room left keeps as many as it can
+  const unlisted = new Map();
+  for (const selector of styles.keys()) {
+    const language = languageOf(selector);
+    if (language && !LANGUAGE_ORDER.includes(language)) {
+      unlisted.set(language, (unlisted.get(language) ?? 0) + 1);
+    }
+  }
+  const otherLanguages = [...unlisted]
+    .sort(([a, m], [b, n]) => m - n || (a < b ? -1 : a > b ? 1 : 0))
+    .map(([language]) => language);
+  const reachesBuiltIn = (selector) =>
+    BUILT_IN_SCOPES.some((scope) => isWithin(scope, selector));
+  const tiers = [
+    ["Orca's own rules", (s) => alwaysKept.has(s)],
+    ["built-in languages", (s) => reachesBuiltIn(s)],
+    ["shared scopes", (s) => languageOf(s) === undefined],
+    ...[...LANGUAGE_ORDER, ...otherLanguages].map((language) => [
+      language,
+      (s) => languageOf(s) === language,
+    ]),
+  ];
 
   const kept = new Map();
   const remaining = new Map(styles);
@@ -681,37 +708,47 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   };
 }
 
-const built = [];
-for (const variant of VARIANTS) {
-  built.push(await build(variant));
+// Run, not imported: the tests import compactTokenColors
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
+  await main();
 }
 
-const manifest = {
-  manifestVersion: 2,
-  id: pkg.name,
-  publisher: pkg.publisher,
-  name: pkg.displayName,
-  version: pkg.version,
-  execution: "data",
-  description: pkg.description,
-  license: pkg.license,
-  repository: pkg.repository.url.replace(/\.git$/, ""),
-  engines: { orca: pkg.engines.orca },
-  cover,
-  screenshots,
-  contributes: {
-    themes: built.map((entry) => entry.theme),
-    terminalThemes: built.map((entry) => entry.terminalTheme),
-  },
-  capabilities: [],
-};
+async function main() {
+  const built = [];
+  for (const variant of VARIANTS) {
+    built.push(await build(variant));
+  }
 
-mkdirSync(resolve(root, "themes"), { recursive: true });
-mkdirSync(resolve(root, "terminal"), { recursive: true });
-const files = {
-  ...Object.assign({}, ...built.map((entry) => entry.files)),
-  "orca-plugin.json": JSON.stringify(manifest, null, 2) + "\n",
-};
-for (const [path, content] of Object.entries(files)) {
-  writeFileSync(resolve(root, path), content);
+  const manifest = {
+    manifestVersion: 2,
+    id: pkg.name,
+    publisher: pkg.publisher,
+    name: pkg.displayName,
+    version: pkg.version,
+    execution: "data",
+    description: pkg.description,
+    license: pkg.license,
+    repository: pkg.repository.url.replace(/\.git$/, ""),
+    engines: { orca: pkg.engines.orca },
+    cover,
+    screenshots,
+    contributes: {
+      themes: built.map((entry) => entry.theme),
+      terminalThemes: built.map((entry) => entry.terminalTheme),
+    },
+    capabilities: [],
+  };
+
+  mkdirSync(resolve(root, "themes"), { recursive: true });
+  mkdirSync(resolve(root, "terminal"), { recursive: true });
+  const files = {
+    ...Object.assign({}, ...built.map((entry) => entry.files)),
+    "orca-plugin.json": JSON.stringify(manifest, null, 2) + "\n",
+  };
+  for (const [path, content] of Object.entries(files)) {
+    writeFileSync(resolve(root, path), content);
+  }
 }
