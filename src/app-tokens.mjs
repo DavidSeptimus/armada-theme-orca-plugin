@@ -56,8 +56,9 @@ export const appTokens = (colors) => ({
   "--sidebar-primary-foreground": colors.white,
   "--sidebar-accent": colors.neutral30,
   "--sidebar-accent-foreground": colors.neutral140,
-  // The right sidebar's edge, the color of the left sidebar's edge
-  // (--worktree-sidebar-border). Also the right sidebar's own dividers.
+  // The right sidebar's edge before Orca 1.4.292, the color of the left
+  // sidebar's edge (--worktree-sidebar-border). Also the right sidebar's own
+  // dividers.
   "--sidebar-border": colors.neutral30,
   "--sidebar-ring": colors.blue90,
 
@@ -74,7 +75,8 @@ export const appTokens = (colors) => ({
   // Orca draws all of them with this one token, so the inner lines take the
   // edge's quieter color.
   "--worktree-sidebar-border": colors.neutral30,
-  // The line between Bots and Projects, as the sidebar's other lines
+  // The line between Bots and Projects, as the sidebar's other lines. From
+  // Orca 1.4.292 it is also the right sidebar's edge.
   "--worktree-sidebar-section-divider": colors.neutral30,
   // Orca draws the ring of the selected settings item at a quarter of this
   // color's opacity. blue130 at a quarter is as light as the current
@@ -87,14 +89,19 @@ export const appTokens = (colors) => ({
   "--host-badge": colors.lightTint10,
   "--host-badge-foreground": colors.neutral130,
 
-  // The active tab is a navy fill, as in Tachi Code, near the current
-  // workspace row's tint over the shell. Orca draws the line only when a
-  // group has more than one tab, so the fill is what marks a lone tab.
+  // From Orca 1.4.292 the active tab and the active tool of the right sidebar
+  // are pills of this fill, and nothing else marks them. A navy, as in Tachi
+  // Code, whose selection is blue40Classic. The current workspace row's tint
+  // is too faint for a pill, and Orca draws the pill of a group without the
+  // focus at about a third of it. Before 1.4.292, Orca draws the line only
+  // when a group has more than one tab, so the fill is what marks a lone tab.
   "--tab-bar": colors.neutral10,
-  "--tab-active": "#0D2340",
+  "--tab-active": colors.blue40Classic,
   "--tab-active-foreground": colors.white,
-  // Orca drops a line under 2:1 on the tab and paints the tab's text color
-  "--tab-active-indicator": "#2754AA",
+  // The line under the active tab and the active tool, which Orca draws only
+  // before 1.4.292. blue90, as in Armada Light. Orca drops a line under 2:1
+  // on the tab and paints the tab's text color.
+  "--tab-active-indicator": colors.blue90,
   "--tab-inactive": colors.neutral10,
   "--tab-inactive-foreground": colors.neutral120,
   "--split-divider": colors.neutral40,
