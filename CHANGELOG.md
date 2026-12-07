@@ -24,8 +24,12 @@
   unchanged.
 - The active tab is a stronger blue in both themes: navy (`#194176`) in Armada, the selection's
   blue (`#A8C6F4`) in Armada Light. From Orca 1.4.292 the active tab and the right sidebar's
-  active tool are pills with no line under them, so the fill alone marks them. In a split, the
-  selected tab of the group without the focus shows a little more too.
+  active tool are pills with no line under them, so the fill alone marks them. In Armada Light,
+  the selected tab of a split group without the focus shows more too.
+- The strip of tabs is the editor's color, as in Armada for VS Code and IntelliJ's Islands:
+  dark gray (`#18191B`) in Armada, white in Armada Light. A browser or emulator tab's toolbar
+  takes the same color. From Orca 1.4.292 the strip sits flush with the editor below it, and in
+  Armada Light with the white workspace around it.
 - Armada: on Orca before 1.4.292, the line under the active tab and tool is a brighter blue
   (`#0870E4`), the one Armada Light already uses.
 

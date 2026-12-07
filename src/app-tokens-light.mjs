@@ -6,12 +6,12 @@
 // (neutral160, neutral150) and the border grays.
 //
 // The window is a light gray frame around a white center. The frame is
-// neutral160 (#F8F8F9): both sidebars, the strip of tabs, and cards with the
-// status bar. The chat, the editor, the page around them and menus are
+// neutral160 (#F8F8F9): both sidebars, and cards with the status bar. The
+// chat, the editor, the page around them, the strip of tabs and menus are
 // white. The other Armada Lights have white sidebars on a frame of neutral150
 // with a gap between panels; Orca separates panels by a thin line only, and
-// with white sidebars its window is flat. As in the dark theme, the sidebars
-// and the strip of tabs are one color and the editor another.
+// with white sidebars its window is flat. As in the dark theme, the strip of
+// tabs is the editor's color.
 //
 // A selected row is a gray two steps darker than the frame. A hovered row or
 // button is a step darker (--accent, which is also the band on the editor's
@@ -93,8 +93,8 @@ export const appTokens = (colors) => ({
   "--sidebar-accent": colors.neutral140,
   "--sidebar-accent-foreground": colors.neutral10,
   // The right sidebar's edge before Orca 1.4.292, the color of the left
-  // sidebar's. In the top row both sides of this line are the frame's color,
-  // and a lighter line is lost there.
+  // sidebar's. In the top row it runs beside the frame's color, where a
+  // lighter line is lost.
   "--sidebar-border": colors.neutral140,
   "--sidebar-ring": colors.blue90,
 
@@ -125,8 +125,9 @@ export const appTokens = (colors) => ({
   "--host-badge": colors.darkTint7,
   "--host-badge-foreground": colors.neutral60,
 
-  // The strip of tabs, part of the frame
-  "--tab-bar": colors.neutral160,
+  // The strip of tabs and the toolbars of a pane, such as a browser's address
+  // row: the editor's white, as in Armada for VS Code and IntelliJ's Islands
+  "--tab-bar": colors.white,
   // From Orca 1.4.292 the active tab and the active tool of the right sidebar
   // are pills of this fill, and nothing else marks them. The selection's
   // blue: the current workspace's tint is too faint for a pill, and Orca
@@ -140,7 +141,7 @@ export const appTokens = (colors) => ({
   // color.
   "--tab-active-indicator": colors.blue90,
   // The strip's own color: a tab that is not active is told by its text
-  "--tab-inactive": colors.neutral160,
+  "--tab-inactive": colors.white,
   "--tab-inactive-foreground": colors.neutral80,
   "--split-divider": colors.neutral140,
   "--split-divider-hover": colors.blue90,
