@@ -26,8 +26,8 @@
   blue (`#A8C6F4`) in Armada Light. From Orca 1.4.292 the active tab and the right sidebar's
   active tool are pills with no line under them, so the fill alone marks them. In a split, the
   selected tab of the group without the focus shows a little more too.
-- Armada: on Orca before 1.4.292, the line under the active tab and tool is Armada Light's
-  blue (`#0870E4`), brighter than before.
+- Armada: on Orca before 1.4.292, the line under the active tab and tool is a brighter blue
+  (`#0870E4`), the one Armada Light already uses.
 
 ## 1.3.1 (2026-12-01)
 
