@@ -22,14 +22,10 @@
   Markdown code blocks don't read them; a syntax plugin that highlights them did.
 - LICENSE gains the `MIT License` title line and the template's line breaks. The terms are
   unchanged.
-- The active tab is a stronger blue in both themes: navy (`#194176`) in Armada, the selection's
-  blue (`#A8C6F4`) in Armada Light. From Orca 1.4.292 the active tab and the right sidebar's
-  active tool are pills with no line under them, so the fill alone marks them. In Armada Light,
-  the selected tab of a split group without the focus shows more too.
-- The strip of tabs is the editor's color, as in Armada for VS Code and IntelliJ's Islands:
-  dark gray (`#18191B`) in Armada, white in Armada Light. A browser or emulator tab's toolbar
-  takes the same color. From Orca 1.4.292 the strip sits flush with an editor or terminal below
-  it. In Armada it is a shade lighter than a chat; in Armada Light it is the white of every pane.
+- From Orca 1.4.292 the active tab and the right sidebar's active tool are pills with no line
+  under them, so the fill alone marks them. In Armada that fill is a stronger navy (`#1B2E4B`),
+  and the current workspace in the left sidebar is the same navy, now opaque. Armada Light's
+  active tab is `#D7E4F4`, about the blue of the current workspace, as before.
 - Armada: on Orca before 1.4.292, the line under the active tab and tool is a brighter blue
   (`#0870E4`), the one Armada Light already uses.
 

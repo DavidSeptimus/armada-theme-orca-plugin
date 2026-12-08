@@ -6,12 +6,12 @@
 // (neutral160, neutral150) and the border grays.
 //
 // The window is a light gray frame around a white center. The frame is
-// neutral160 (#F8F8F9): both sidebars, and cards with the status bar. The
-// chat, the editor, the page around them, the strip of tabs and menus are
+// neutral160 (#F8F8F9): both sidebars, the strip of tabs, and cards with the
+// status bar. The chat, the editor, the page around them and menus are
 // white. The other Armada Lights have white sidebars on a frame of neutral150
 // with a gap between panels; Orca separates panels by a thin line only, and
-// with white sidebars its window is flat. As in the dark theme, the strip of
-// tabs is the editor's color.
+// with white sidebars its window is flat. As in the dark theme, the sidebars
+// and the strip of tabs are one color and the editor another.
 //
 // A selected row is a gray two steps darker than the frame. A hovered row or
 // button is a step darker (--accent, which is also the band on the editor's
@@ -25,6 +25,11 @@
 //
 // Orca drops a text and surface pair under its contrast floor and paints its
 // own colors instead; scripts/build-theme.mjs fails on one.
+
+// Dave's chosen blue for the active tab, about the current workspace's
+// (blueTint15 over the frame, #D4E4F6). It is deliberately not a palette
+// color; keep it as it is and do not swap in the nearest palette entry.
+const ACTIVE_TAB_BLUE = "#D7E4F4";
 
 /** @param {Record<string, string>} colors Armada Light's palette */
 export const appTokens = (colors) => ({
@@ -93,8 +98,8 @@ export const appTokens = (colors) => ({
   "--sidebar-accent": colors.neutral140,
   "--sidebar-accent-foreground": colors.neutral10,
   // The right sidebar's edge before Orca 1.4.292, the color of the left
-  // sidebar's. In the top row it runs beside the frame's color, where a
-  // lighter line is lost.
+  // sidebar's. In the top row both sides of this line are the frame's color,
+  // and a lighter line is lost there.
   "--sidebar-border": colors.neutral140,
   "--sidebar-ring": colors.blue90,
 
@@ -116,9 +121,8 @@ export const appTokens = (colors) => ({
   // workspace sidebar take it too.
   "--worktree-sidebar-ring": colors.neutral10,
   // The current workspace: a blue tint with a blue border, as in the dark
-  // theme. blueTint15 is about as strong on the frame (1.22:1) as the dark
-  // theme's blueTint25 is on its shell (1.26:1); blueTint10, the tint of
-  // Armada Light's own active tab, is 1.14:1 here.
+  // theme. blueTint15 is 1.22:1 on the frame; blueTint10, the tint of Armada
+  // Light's own active tab, is 1.14:1 here.
   "--worktree-sidebar-active": colors.blueTint15,
   "--worktree-sidebar-active-border": colors.blueTint50,
   // On every workspace row, so it stays quiet
@@ -126,14 +130,13 @@ export const appTokens = (colors) => ({
   "--host-badge-foreground": colors.neutral60,
 
   // The strip of tabs and the toolbars of a pane, such as a browser's address
-  // row
+  // row: part of the frame
   "--tab-bar": colors.neutral160,
   // From Orca 1.4.292 the active tab and the active tool of the right sidebar
-  // are pills of this fill, and nothing else marks them. The selection's
-  // blue: the current workspace's tint is too faint for a pill, and Orca
-  // draws the pill of a group without the focus at about a third of it.
-  // Orca wants it opaque.
-  "--tab-active": "#D7E4F4",
+  // are pills of this fill, and nothing else marks them: about the current
+  // workspace's blue. Orca draws the pill of a group without the focus at
+  // about a third of it. Orca wants it opaque.
+  "--tab-active": ACTIVE_TAB_BLUE,
   "--tab-active-foreground": colors.neutral10,
   // The line under the active tab and the active tool, which Orca draws only
   // before 1.4.292. Armada's accent, solid: Armada Light's own line,
@@ -141,7 +144,7 @@ export const appTokens = (colors) => ({
   // color.
   "--tab-active-indicator": colors.blue90,
   // The strip's own color: a tab that is not active is told by its text
-  "--tab-inactive": colors.white,
+  "--tab-inactive": colors.neutral160,
   "--tab-inactive-foreground": colors.neutral80,
   "--split-divider": colors.neutral140,
   "--split-divider-hover": colors.blue90,

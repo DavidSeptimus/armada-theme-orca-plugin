@@ -7,10 +7,14 @@
 // Orca drops a text and surface pair under its contrast floor and paints its
 // own colors instead; scripts/build-theme.mjs fails on one.
 //
-// The layout follows Armada's Islands shell: the sidebars and the chat are
-// the dark shell, and the editor is the surface on it. The tab strip is the
-// editor's color, as in Armada for VS Code and IntelliJ's Islands, where the
-// tabs belong to the editor's island.
+// The layout follows Armada's Islands shell: the sidebars, the tab strip and
+// the chat are the dark shell, and the editor is the surface on it.
+
+// Dave's chosen navy for the current workspace and the active tab. It is
+// deliberately not a palette color: it sits between the palette's blueTint25
+// over the shell (1.26:1) and blue40Classic (1.95:1), at 1.46:1 on the shell.
+// Keep it as it is; do not swap in the nearest palette entry.
+const SELECTED_NAVY = "#1B2E4B";
 
 /** @param {Record<string, string>} colors Armada's palette */
 export const appTokens = (colors) => ({
@@ -84,30 +88,29 @@ export const appTokens = (colors) => ({
   // color's opacity. blue130 at a quarter is as light as the current
   // workspace row's border (blueTint50); blue90 at a quarter is half that.
   "--worktree-sidebar-ring": colors.blue130,
-  // The current workspace: the selection tint of the lists in Tachi Code
-  "--worktree-sidebar-active": "#1B2E4B",
+  // The current workspace: the active tab's navy, opaque
+  "--worktree-sidebar-active": SELECTED_NAVY,
   "--worktree-sidebar-active-border": colors.blueTint50,
   // On every workspace row, so it stays quiet
   "--host-badge": colors.lightTint10,
   "--host-badge-foreground": colors.neutral130,
 
   // The strip of tabs and the toolbars of a pane, such as a browser's address
-  // row: the editor's color, as in Armada for VS Code and IntelliJ's Islands
+  // row: the shell's color
   "--tab-bar": colors.neutral10,
   // From Orca 1.4.292 the active tab and the active tool of the right sidebar
-  // are pills of this fill, and nothing else marks them. A navy, as in Tachi
-  // Code, whose selection is blue40Classic. The current workspace row's tint
-  // is too faint for a pill, and Orca draws the pill of a group without the
-  // focus at about a third of it. Before 1.4.292, Orca draws the line only
-  // when a group has more than one tab, so the fill is what marks a lone tab.
-  "--tab-active": "#1B2E4B",
+  // are pills of this fill, and nothing else marks them: the current
+  // workspace's navy. Orca draws the pill of a group without the focus at
+  // about a third of it. Before 1.4.292, Orca draws the line only when a
+  // group has more than one tab, so the fill is what marks a lone tab.
+  "--tab-active": SELECTED_NAVY,
   "--tab-active-foreground": colors.white,
   // The line under the active tab and the active tool, which Orca draws only
   // before 1.4.292. blue90, as in Armada Light. Orca drops a line under 2:1
   // on the tab and paints the tab's text color.
   "--tab-active-indicator": colors.blue90,
   // The strip's own color: a tab that is not active is told by its text
-  "--tab-inactive": colors.neutral20,
+  "--tab-inactive": colors.neutral10,
   "--tab-inactive-foreground": colors.neutral120,
   "--split-divider": colors.neutral40,
   "--split-divider-hover": colors.blue90,
