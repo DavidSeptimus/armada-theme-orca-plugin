@@ -28,8 +28,8 @@
   the selected tab of a split group without the focus shows more too.
 - The strip of tabs is the editor's color, as in Armada for VS Code and IntelliJ's Islands:
   dark gray (`#18191B`) in Armada, white in Armada Light. A browser or emulator tab's toolbar
-  takes the same color. From Orca 1.4.292 the strip sits flush with the editor below it, and in
-  Armada Light with the white workspace around it.
+  takes the same color. From Orca 1.4.292 the strip sits flush with an editor or terminal below
+  it. In Armada it is a shade lighter than a chat; in Armada Light it is the white of every pane.
 - Armada: on Orca before 1.4.292, the line under the active tab and tool is a brighter blue
   (`#0870E4`), the one Armada Light already uses.
 
