@@ -85,7 +85,7 @@ export const appTokens = (colors) => ({
   // workspace row's border (blueTint50); blue90 at a quarter is half that.
   "--worktree-sidebar-ring": colors.blue130,
   // The current workspace: the selection tint of the lists in Tachi Code
-  "--worktree-sidebar-active": colors.blueTint25,
+  "--worktree-sidebar-active": "#1B2E4B",
   "--worktree-sidebar-active-border": colors.blueTint50,
   // On every workspace row, so it stays quiet
   "--host-badge": colors.lightTint10,
@@ -93,14 +93,14 @@ export const appTokens = (colors) => ({
 
   // The strip of tabs and the toolbars of a pane, such as a browser's address
   // row: the editor's color, as in Armada for VS Code and IntelliJ's Islands
-  "--tab-bar": colors.neutral20,
+  "--tab-bar": colors.neutral10,
   // From Orca 1.4.292 the active tab and the active tool of the right sidebar
   // are pills of this fill, and nothing else marks them. A navy, as in Tachi
   // Code, whose selection is blue40Classic. The current workspace row's tint
   // is too faint for a pill, and Orca draws the pill of a group without the
   // focus at about a third of it. Before 1.4.292, Orca draws the line only
   // when a group has more than one tab, so the fill is what marks a lone tab.
-  "--tab-active": colors.blue40Classic,
+  "--tab-active": "#1B2E4B",
   "--tab-active-foreground": colors.white,
   // The line under the active tab and the active tool, which Orca draws only
   // before 1.4.292. blue90, as in Armada Light. Orca drops a line under 2:1

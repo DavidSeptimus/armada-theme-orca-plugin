@@ -126,14 +126,14 @@ export const appTokens = (colors) => ({
   "--host-badge-foreground": colors.neutral60,
 
   // The strip of tabs and the toolbars of a pane, such as a browser's address
-  // row: the editor's white, as in Armada for VS Code and IntelliJ's Islands
-  "--tab-bar": colors.white,
+  // row
+  "--tab-bar": colors.neutral160,
   // From Orca 1.4.292 the active tab and the active tool of the right sidebar
   // are pills of this fill, and nothing else marks them. The selection's
   // blue: the current workspace's tint is too faint for a pill, and Orca
   // draws the pill of a group without the focus at about a third of it.
   // Orca wants it opaque.
-  "--tab-active": colors.blue130,
+  "--tab-active": "#D7E4F4",
   "--tab-active-foreground": colors.neutral10,
   // The line under the active tab and the active tool, which Orca draws only
   // before 1.4.292. Armada's accent, solid: Armada Light's own line,
