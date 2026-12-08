@@ -25,7 +25,7 @@
 - From Orca 1.4.292 the active tab and the right sidebar's active tool are pills with no line
   under them, so the fill alone marks them. In Armada that fill is a stronger navy (`#1B2E4B`),
   and the current workspace in the left sidebar is the same navy, now opaque. Armada Light's
-  active tab is `#D7E4F4`, about the blue of the current workspace, as before.
+  active tab moves from `#D4E4F6` to `#D7E4F4`, a fixed blue close to the current workspace's.
 - Armada: on Orca before 1.4.292, the line under the active tab and tool is a brighter blue
   (`#0870E4`), the one Armada Light already uses.
 
