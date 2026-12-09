@@ -21,9 +21,10 @@ const SELECTED_NAVY = "#1B2E4B";
 // hovered item, flattened to one color, as Orca wants it opaque. It is not a
 // palette color: it sits half a step above neutral40, so hovers, the band on
 // the editor's current line and the highlighted row of a popover list read a
-// little stronger, while muted text (neutral120) and the git colors of a file
-// name on a hovered row stay at 4.5:1 or above. neutral50 puts both near
-// 4.0:1. Keep it as it is.
+// little stronger, while muted text (neutral120) and the added, modified and
+// untracked colors of a file name on a hovered row stay at 4.5:1 or above.
+// neutral50 puts them near 4.0:1. A deleted file's gray (neutral90) is under
+// 4.5:1 on any of these, as it was on neutral40. Keep it as it is.
 const HOVER_GRAY = "#38393C";
 
 /** @param {Record<string, string>} colors Armada's palette */

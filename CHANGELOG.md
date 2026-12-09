@@ -31,7 +31,7 @@
 - Armada: hovered buttons and rows are a shade lighter (`#38393C`, from `#323438`), the gray
   upstream Armada gives a hovered menu item. So are the highlighted row of a select menu, a
   command list and the Cmd-J palette, and the band on the editor's current line. Muted text
-  and the git colors of file names stay readable on a hovered row.
+  and the names of added, modified and untracked files stay readable on a hovered row.
 
 ## 1.3.1 (2026-12-01)
 
