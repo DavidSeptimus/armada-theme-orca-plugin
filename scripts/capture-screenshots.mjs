@@ -184,6 +184,13 @@ async function shootChat(page) {
   // Orca asks for a GitHub star a moment after an agent has answered
   await page.sleep(4000);
   if (await page.evaluate(`!!(${elementWithText("Later")})`)) await page.clickOn(elementWithText("Later"), "Later");
+  // Orca 1.4.299 also opens a tip on what the workspace cards show, over the chat, once an agent
+  // has run. Closing it opens a hint beside the sidebar's options, which closes itself in 8 s.
+  if (await page.evaluate(`!!(${elementWithText("Got it")})`)) {
+    await page.clickOn(elementWithText("Got it"), "Got it");
+    // It opens a moment after the click, so the wait is for its timer and not for its text
+    await page.sleep(9000);
+  }
   // Under the message box Orca names the machine the agent runs on
   await page.evaluate(`(() => {
     const names = ${JSON.stringify(machineNames())};
