@@ -2,7 +2,7 @@
   "name": "armada-theme",
   "displayName": "Armada for Orca",
   "description": "Dark and light color themes inspired by the themes of JetBrains Fleet and Air.",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "publisher": "davidseptimus",
   "license": "MIT",
