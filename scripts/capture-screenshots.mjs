@@ -186,10 +186,16 @@ async function shootChat(page) {
   if (await page.evaluate(`!!(${elementWithText("Later")})`)) await page.clickOn(elementWithText("Later"), "Later");
   // Orca 1.4.299 also opens a tip on what the workspace cards show, over the chat, once an agent
   // has run. Closing it opens a hint beside the sidebar's options, which closes itself in 8 s.
-  if (await page.evaluate(`!!(${elementWithText("Got it")})`)) {
+  // Neither opens at a set time, so each is waited for; an Orca without the tip costs the wait.
+  const tipOpened = await page.waitFor(`!!(${elementWithText("Got it")})`, "the cards tip", 10000).then(
+    () => true,
+    () => false,
+  );
+  if (tipOpened) {
     await page.clickOn(elementWithText("Got it"), "Got it");
-    // It opens a moment after the click, so the wait is for its timer and not for its text
-    await page.sleep(9000);
+    const hint = `document.body.innerText.includes("Customize cards anytime")`;
+    await page.waitFor(hint, "the cards hint", 5000).catch(() => {});
+    await page.waitFor(`!(${hint})`, "the cards hint to close", 15000);
   }
   // Under the message box Orca names the machine the agent runs on
   await page.evaluate(`(() => {
