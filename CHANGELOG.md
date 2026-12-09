@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.4.0 (2026-12-08)
+
+- From Orca 1.4.292 the active tab and the right sidebar's active tool are pills with no line
+  under them, so the fill alone marks them. In Armada that fill is a stronger navy (`#1B2E4B`),
+  and the current workspace in the left sidebar is the same navy, now opaque. Armada Light's
+  active tab moves from `#D4E4F6` to `#D7E4F4`, a fixed blue close to the current workspace's.
+- Armada: on Orca before 1.4.292, the line under the active tab and tool is a brighter blue
+  (`#0870E4`), the one Armada Light already uses.
+- Armada: hovered buttons and rows are a shade lighter (`#38393C`, from `#323438`), the gray
+  upstream Armada gives a hovered menu item. So are the highlighted row of a select menu, a
+  command list and the Cmd-J palette, and the band on the editor's current line. Muted text
+  and the names of added, modified and untracked files stay readable on a hovered row.
+- Armada Light: a link in a file a syntax plugin highlights, such as the source URL in a
+  Cooklang recipe, is the blue of Markdown links, no longer string green. In both themes such a
+  link is underlined like a Markdown link, also where it isn't a web address Orca underlines on
+  its own.
+- Brackets, commas and other punctuation are the text color in both themes, a shade apart from
+  Orca's own. In a Markdown file's code blocks, a regular expression's brackets are the text
+  color, no longer orange in Armada or red in Armada Light. The rule also frees room in the
+  theme file: Java code blocks there get the theme's own Java colors in both themes, and PHP
+  code blocks in Armada get Armada's PHP colors, which neither had before. Armada drops its
+  INI, MDX and Sass colors (one each) to make the room; Armada Light gains its Groovy, Clojure,
+  HLSL, Unison and XI colors. Only a syntax plugin that highlights those languages reads them.
+- In a Markdown file's JavaScript and TypeScript code blocks, a template string's `${ }` are
+  the text color in both themes, no longer Orca's blue. In Armada, a property after a dot is
+  violet there, and a built-in one such as `length` the text color, no longer Orca's light
+  blue. Armada: a Swift `\(` in a code block is cyan.
+- Armada no longer carries its few Elm, Haskell, HCL and Makefile code colors, to stay within
+  Orca's size limit for a theme file. Orca's own highlighting of those languages and its
+  Markdown code blocks don't read them; a syntax plugin that highlights them did.
+- LICENSE gains the `MIT License` title line and the template's line breaks. The terms are
+  unchanged.
+
 ## 1.3.1 (2026-12-01)
 
 - Armada Light: in a Markdown file's code blocks, the marks around code embedded in a string or
