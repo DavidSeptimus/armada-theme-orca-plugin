@@ -53,7 +53,8 @@ is) in Armada Light's colors, and says where it could not.
 
 Orca drops any text and surface pair under 4.5:1 contrast and paints its own colors instead, and
 likewise a line or focus ring under 2:1 on what it marks. The build runs the same checks and
-fails on one that is under the floor.
+fails on one that is under the floor. It also holds muted text and the git colors of file names
+to 4.5:1 on a hovered row (`--accent`), which Orca does not check.
 
 ### Code colors
 
