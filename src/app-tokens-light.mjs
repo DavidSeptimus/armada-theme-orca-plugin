@@ -59,10 +59,10 @@ export const appTokens = (colors) => ({
   // Orca's fill for hovered buttons and rows and for the chosen segment of a
   // switch, and the band on the editor's current line. Gray, as hover is in
   // Armada: a blue here also fills buttons. Two steps from white, for the
-  // current line's band, as the dark theme's hover is two steps from its
-  // editor. That leaves a hover on the frame one step from it, and the same
-  // gray as a quiet fill: neutral140 would put it at two, and the band at
-  // three.
+  // current line's band, as the dark theme's hover is a little over two steps
+  // from its editor. That leaves a hover on the frame one step from it, and
+  // the same gray as a quiet fill: neutral140 would put it at two, and the
+  // band at three.
   "--accent": colors.neutral150,
   "--accent-foreground": colors.neutral10,
   // The outline of a card: Orca paints a settings card at half of --card,

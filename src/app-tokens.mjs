@@ -16,6 +16,16 @@
 // Keep it as it is; do not swap in the nearest palette entry.
 const SELECTED_NAVY = "#1B2E4B";
 
+// The hover gray (--accent): upstream Armada's menu.selectionBackground, the
+// lightTint10 that Tachi Code and VS Code lay over a menu's neutral30 for a
+// hovered item, flattened to one color, as Orca wants it opaque. It is not a
+// palette color: it sits half a step above neutral40, so hovers, the band on
+// the editor's current line and the highlighted row of a popover list read a
+// little stronger, while muted text (neutral120) and the git colors of a file
+// name on a hovered row stay at 4.5:1 or above. neutral50 puts both near
+// 4.0:1. Keep it as it is.
+const HOVER_GRAY = "#38393C";
+
 /** @param {Record<string, string>} colors Armada's palette */
 export const appTokens = (colors) => ({
   "--background": colors.neutral10,
@@ -38,10 +48,14 @@ export const appTokens = (colors) => ({
   "--secondary-foreground": colors.neutral140,
   "--muted": colors.neutral30,
   "--muted-foreground": colors.neutral120,
-  // Orca's fill for hovered buttons and rows, for the chosen segment of a
-  // switch and for the band on the editor's current line. Gray, as hover is
-  // in Armada: a blue here also fills buttons.
-  "--accent": colors.neutral40,
+  // Orca's fill for hovered buttons and rows, for the highlighted row of a
+  // select menu, a command list and the Cmd-J palette, and for the chosen
+  // segment of a switch. It is also the band on the editor's current line,
+  // which a theme can't set apart, and, at 70%, the explorer's selected row
+  // and the focused agent row on the current workspace card. Gray, as hover is
+  // in Armada: a blue here also fills buttons. Orca's dropdown and context
+  // menus hover with a gray of their own.
+  "--accent": HOVER_GRAY,
   "--accent-foreground": colors.neutral140,
   "--border": colors.neutral30,
   "--input": colors.neutral40,

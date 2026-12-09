@@ -28,6 +28,10 @@
   active tab moves from `#D4E4F6` to `#D7E4F4`, a fixed blue close to the current workspace's.
 - Armada: on Orca before 1.4.292, the line under the active tab and tool is a brighter blue
   (`#0870E4`), the one Armada Light already uses.
+- Armada: hovered buttons and rows are a shade lighter (`#38393C`, from `#323438`), the gray
+  upstream Armada gives a hovered menu item. So are the highlighted row of a select menu, a
+  command list and the Cmd-J palette, and the band on the editor's current line. Muted text
+  and the git colors of file names stay readable on a hovered row.
 
 ## 1.3.1 (2026-12-01)
 
