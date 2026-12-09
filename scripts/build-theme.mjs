@@ -191,6 +191,15 @@ const PAIRS = [
     "copied",
     "ignored",
   ].map((kind) => [`--git-decoration-${kind}`, "--sidebar", CODE_CONTRAST]),
+  // Not Orca's checks but Armada's: what a hovered row shows on --accent.
+  // Muted text, and the explorer's file names in their git colors, except a
+  // deleted file's gray, which is under 4.5:1 on any hover gray.
+  ["--muted-foreground", "--accent", TEXT_CONTRAST],
+  ...["added", "modified", "renamed", "untracked", "copied"].map((kind) => [
+    `--git-decoration-${kind}`,
+    "--accent",
+    TEXT_CONTRAST,
+  ]),
 ];
 
 /**

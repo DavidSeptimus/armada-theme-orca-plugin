@@ -18,22 +18,18 @@
 // current line and so is counted from white), except where Orca hovers a
 // sidebar's row with the selection's gray (--worktree-sidebar-accent or
 // --sidebar-accent), in part or whole. The current workspace is blue, as in
-// the dark theme, and so is the active tab; the active tab and the active
-// tool of the right sidebar have a blue line under them. The selection is
-// blue130 (#A8C6F4), the IntelliJ theme's.
+// the dark theme, and so is the active tab. From Orca 1.4.292 the active tab
+// and the active tool of the right sidebar are blue pills; before 1.4.292
+// they have a blue line under them. The selection is blue130 (#A8C6F4), the
+// IntelliJ theme's.
 //
 // Orca drops a text and surface pair under its contrast floor and paints its
 // own colors instead; scripts/build-theme.mjs fails on one.
 
-/** `tint` (#rrggbbaa) painted over the opaque `base`, as #RRGGBB. */
-function over(tint, base) {
-  const channel = (hex, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-  const alpha = channel(tint, 3) / 255;
-  return `#${[0, 1, 2]
-    .map((i) => Math.round(channel(tint, i) * alpha + channel(base, i) * (1 - alpha)))
-    .map((c) => c.toString(16).padStart(2, "0"))
-    .join("")}`.toUpperCase();
-}
+// Dave's chosen blue for the active tab, about the current workspace's
+// (blueTint15 over the frame, #D4E4F6). It is deliberately not a palette
+// color; keep it as it is and do not swap in the nearest palette entry.
+const ACTIVE_TAB_BLUE = "#D7E4F4";
 
 /** @param {Record<string, string>} colors Armada Light's palette */
 export const appTokens = (colors) => ({
@@ -63,10 +59,10 @@ export const appTokens = (colors) => ({
   // Orca's fill for hovered buttons and rows and for the chosen segment of a
   // switch, and the band on the editor's current line. Gray, as hover is in
   // Armada: a blue here also fills buttons. Two steps from white, for the
-  // current line's band, as the dark theme's hover is two steps from its
-  // editor. That leaves a hover on the frame one step from it, and the same
-  // gray as a quiet fill: neutral140 would put it at two, and the band at
-  // three.
+  // current line's band, as the dark theme's hover is a little over two steps
+  // from its editor. That leaves a hover on the frame one step from it, and
+  // the same gray as a quiet fill: neutral140 would put it at two, and the
+  // band at three.
   "--accent": colors.neutral150,
   "--accent-foreground": colors.neutral10,
   // The outline of a card: Orca paints a settings card at half of --card,
@@ -101,9 +97,9 @@ export const appTokens = (colors) => ({
   // Orca has for dark themes only. Orca wants this opaque.
   "--sidebar-accent": colors.neutral140,
   "--sidebar-accent-foreground": colors.neutral10,
-  // The right sidebar's edge, the color of the left sidebar's. In the top row
-  // both sides of this line are the frame's color, and a lighter line is lost
-  // there.
+  // The right sidebar's edge before Orca 1.4.292, the color of the left
+  // sidebar's. In the top row both sides of this line are the frame's color,
+  // and a lighter line is lost there.
   "--sidebar-border": colors.neutral140,
   "--sidebar-ring": colors.blue90,
 
@@ -117,31 +113,35 @@ export const appTokens = (colors) => ({
   "--worktree-sidebar-accent-foreground": colors.neutral10,
   "--worktree-sidebar-border": colors.neutral140,
   // The line between Bots and Projects, as the sidebar's other lines. Orca's
-  // own gray there is darker than every other line in the frame.
+  // own gray there is darker than every other line in the frame. From Orca
+  // 1.4.292 it is also the right sidebar's edge.
   "--worktree-sidebar-section-divider": colors.neutral140,
   // Orca draws the ring of the selected settings item at a quarter of this
   // color's opacity, a gray stroke around its tile. Focus rings in the
   // workspace sidebar take it too.
   "--worktree-sidebar-ring": colors.neutral10,
   // The current workspace: a blue tint with a blue border, as in the dark
-  // theme. blueTint15 is about as strong on the frame (1.22:1) as the dark
-  // theme's blueTint25 is on its shell (1.26:1); blueTint10, the tint of
-  // Armada Light's own active tab, is 1.14:1 here.
+  // theme. blueTint15 is 1.22:1 on the frame; blueTint10, the tint of Armada
+  // Light's own active tab, is 1.14:1 here.
   "--worktree-sidebar-active": colors.blueTint15,
   "--worktree-sidebar-active-border": colors.blueTint50,
   // On every workspace row, so it stays quiet
   "--host-badge": colors.darkTint7,
   "--host-badge-foreground": colors.neutral60,
 
-  // The strip of tabs, part of the frame. The active tab is the current
-  // workspace's blue, blueTint15 over the frame: #D4E4F6. Orca wants it
-  // opaque.
+  // The strip of tabs and the toolbars of a pane, such as a browser's address
+  // row: part of the frame
   "--tab-bar": colors.neutral160,
-  "--tab-active": over(colors.blueTint15, colors.neutral160),
+  // From Orca 1.4.292 the active tab and the active tool of the right sidebar
+  // are pills of this fill, and nothing else marks them: about the current
+  // workspace's blue. Orca draws the pill of a group without the focus at
+  // about a third of it. Orca wants it opaque.
+  "--tab-active": ACTIVE_TAB_BLUE,
   "--tab-active-foreground": colors.neutral10,
-  // Armada's accent, solid: Armada Light's own line, blueTint50, is under
-  // 2:1 on the tab, and Orca then paints the tab's text color. The same line
-  // marks the active tool of the right sidebar.
+  // The line under the active tab and the active tool, which Orca draws only
+  // before 1.4.292. Armada's accent, solid: Armada Light's own line,
+  // blueTint50, is under 2:1 on the tab, and Orca then paints the tab's text
+  // color.
   "--tab-active-indicator": colors.blue90,
   // The strip's own color: a tab that is not active is told by its text
   "--tab-inactive": colors.neutral160,

@@ -10,6 +10,23 @@
 // The layout follows Armada's Islands shell: the sidebars, the tab strip and
 // the chat are the dark shell, and the editor is the surface on it.
 
+// Dave's chosen navy for the current workspace and the active tab. It is
+// deliberately not a palette color: it sits between the palette's blueTint25
+// over the shell (1.26:1) and blue40Classic (1.95:1), at 1.46:1 on the shell.
+// Keep it as it is; do not swap in the nearest palette entry.
+const SELECTED_NAVY = "#1B2E4B";
+
+// The hover gray (--accent): upstream Armada's menu.selectionBackground, the
+// lightTint10 that Tachi Code and VS Code lay over a menu's neutral30 for a
+// hovered item, flattened to one color, as Orca wants it opaque. It is not a
+// palette color: it sits half a step above neutral40, so hovers, the band on
+// the editor's current line and the highlighted row of a popover list read a
+// little stronger, while muted text (neutral120) and the added, modified and
+// untracked colors of a file name on a hovered row stay at 4.5:1 or above.
+// neutral50 puts them near 4.0:1. A deleted file's gray (neutral90) is under
+// 4.5:1 on any of these, as it was on neutral40. Keep it as it is.
+const HOVER_GRAY = "#38393C";
+
 /** @param {Record<string, string>} colors Armada's palette */
 export const appTokens = (colors) => ({
   "--background": colors.neutral10,
@@ -32,10 +49,14 @@ export const appTokens = (colors) => ({
   "--secondary-foreground": colors.neutral140,
   "--muted": colors.neutral30,
   "--muted-foreground": colors.neutral120,
-  // Orca's fill for hovered buttons and rows, for the chosen segment of a
-  // switch and for the band on the editor's current line. Gray, as hover is
-  // in Armada: a blue here also fills buttons.
-  "--accent": colors.neutral40,
+  // Orca's fill for hovered buttons and rows, for the highlighted row of a
+  // select menu, a command list and the Cmd-J palette, and for the chosen
+  // segment of a switch. It is also the band on the editor's current line,
+  // which a theme can't set apart, and, at 70%, the explorer's selected row
+  // and the focused agent row on the current workspace card. Gray, as hover is
+  // in Armada: a blue here also fills buttons. Orca's dropdown and context
+  // menus hover with a gray of their own.
+  "--accent": HOVER_GRAY,
   "--accent-foreground": colors.neutral140,
   "--border": colors.neutral30,
   "--input": colors.neutral40,
@@ -56,8 +77,9 @@ export const appTokens = (colors) => ({
   "--sidebar-primary-foreground": colors.white,
   "--sidebar-accent": colors.neutral30,
   "--sidebar-accent-foreground": colors.neutral140,
-  // The right sidebar's edge, the color of the left sidebar's edge
-  // (--worktree-sidebar-border). Also the right sidebar's own dividers.
+  // The right sidebar's edge before Orca 1.4.292, the color of the left
+  // sidebar's edge (--worktree-sidebar-border). Also the right sidebar's own
+  // dividers.
   "--sidebar-border": colors.neutral30,
   "--sidebar-ring": colors.blue90,
 
@@ -74,27 +96,35 @@ export const appTokens = (colors) => ({
   // Orca draws all of them with this one token, so the inner lines take the
   // edge's quieter color.
   "--worktree-sidebar-border": colors.neutral30,
-  // The line between Bots and Projects, as the sidebar's other lines
+  // The line between Bots and Projects, as the sidebar's other lines. From
+  // Orca 1.4.292 it is also the right sidebar's edge.
   "--worktree-sidebar-section-divider": colors.neutral30,
   // Orca draws the ring of the selected settings item at a quarter of this
   // color's opacity. blue130 at a quarter is as light as the current
   // workspace row's border (blueTint50); blue90 at a quarter is half that.
   "--worktree-sidebar-ring": colors.blue130,
-  // The current workspace: the selection tint of the lists in Tachi Code
-  "--worktree-sidebar-active": colors.blueTint25,
+  // The current workspace: the active tab's navy, opaque
+  "--worktree-sidebar-active": SELECTED_NAVY,
   "--worktree-sidebar-active-border": colors.blueTint50,
   // On every workspace row, so it stays quiet
   "--host-badge": colors.lightTint10,
   "--host-badge-foreground": colors.neutral130,
 
-  // The active tab is a navy fill, as in Tachi Code, near the current
-  // workspace row's tint over the shell. Orca draws the line only when a
-  // group has more than one tab, so the fill is what marks a lone tab.
+  // The strip of tabs and the toolbars of a pane, such as a browser's address
+  // row: the shell's color
   "--tab-bar": colors.neutral10,
-  "--tab-active": "#0D2340",
+  // From Orca 1.4.292 the active tab and the active tool of the right sidebar
+  // are pills of this fill, and nothing else marks them: the current
+  // workspace's navy. Orca draws the pill of a group without the focus at
+  // about a third of it. Before 1.4.292, Orca draws the line only when a
+  // group has more than one tab, so the fill is what marks a lone tab.
+  "--tab-active": SELECTED_NAVY,
   "--tab-active-foreground": colors.white,
-  // Orca drops a line under 2:1 on the tab and paints the tab's text color
-  "--tab-active-indicator": "#2754AA",
+  // The line under the active tab and the active tool, which Orca draws only
+  // before 1.4.292. blue90, as in Armada Light. Orca drops a line under 2:1
+  // on the tab and paints the tab's text color.
+  "--tab-active-indicator": colors.blue90,
+  // The strip's own color: a tab that is not active is told by its text
   "--tab-inactive": colors.neutral10,
   "--tab-inactive-foreground": colors.neutral120,
   "--split-divider": colors.neutral40,

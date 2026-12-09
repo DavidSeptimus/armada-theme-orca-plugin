@@ -53,7 +53,8 @@ is) in Armada Light's colors, and says where it could not.
 
 Orca drops any text and surface pair under 4.5:1 contrast and paints its own colors instead, and
 likewise a line or focus ring under 2:1 on what it marks. The build runs the same checks and
-fails on one that is under the floor.
+fails on one that is under the floor. It also holds muted text and the git colors of file names
+to 4.5:1 on a hovered row (`--accent`), which Orca does not check.
 
 ### Code colors
 
@@ -172,7 +173,8 @@ npm run audit [-- dark|light] [-- <path to armada.ts> [<path to armada-light.ts>
 
 This measures how strong each hover, selection, focus and quiet fill is against the surface under
 it, in both themes, so the light theme can be held to the dark one's rule: a hover or a selection
-about two steps of the gray ramp from its surface, as `neutral40` is from `neutral20` in Armada.
+about two steps of the gray ramp from its surface, as `neutral30` is from `neutral10` in Armada's
+sidebars.
 
 It builds the plugin first (the paths are as for `npm run build`). Then, for each theme, it starts
 a second, hidden Orca the way `npm run screenshots` does (`scripts/hidden-orca.mjs`), on a
