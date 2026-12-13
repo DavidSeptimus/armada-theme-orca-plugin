@@ -130,7 +130,7 @@ function themeTable(rows, outDir, reportDir) {
   rows.forEach((row, index) => {
     const shot = row.shot ? `[${index + 1}](${relative(reportDir, join(outDir, row.shot))})` : String(index + 1);
     if (row.error) {
-      lines.push(`| ${shot} | ${cell(row.name)} | ${row.kind} | ${cell(row.on)} | not measured: ${cell(row.error)} | | | |`);
+      lines.push(`| ${shot} | ${cell(row.name)} | ${row.kind} | ${cell(row.on)} | ${row.skipped ? "skipped" : "not measured"}: ${cell(row.error)} | | | |`);
       return;
     }
     const steps = row.steps !== null ? String(row.steps) : `≈${fixed(row.stepsApprox, 1)}`;

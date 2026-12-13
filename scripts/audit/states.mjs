@@ -27,6 +27,8 @@
 //   steps                            steps to run before it is read (see SCENES)
 //   probe                            for a state a fresh profile cannot show: an element Orca's
 //                                    CSS paints on the real surface; see PROBES
+//   orca                             { from, before }: the Orca versions that have it, for a
+//                                    state Orca added or took away; in another it is skipped
 // The pointer is parked where it hovers nothing before each state, unless the state hovers.
 //
 // SCENES set the window up for the states that name them. When the next state names another
@@ -38,6 +40,7 @@
 //   { key: "Escape" }                a key, by its DevTools name
 //   { openSettings: true }           Orca's Settings, as scripts/hidden-orca.mjs opens them
 //   { scroll: locator }              scrolls the element to the middle of its scroller
+//   { blur: true }                   takes the keyboard focus off whatever has it
 //   { waitFor: locator }             waits until it is there
 //   { sleep: ms }
 // Any step can carry `if: locator` (run only when that element is there) or `unless: locator`.
@@ -51,6 +54,8 @@
 export const start = {
   // The floating workspace's button, which Orca 1.4.283 hides unless this is on
   settings: { floatingTerminalEnabled: true },
+  // Agent rows on the workspace card, which Orca 1.4.309 draws as a stack of marks by default
+  ui: { agentActivityDisplayMode: "full" },
   // Two tabs: a file, and a chat with scripts/fake-claude.mjs in front
   orca: [
     ["file", "open", "src/schedule.ts", "--focus"],
@@ -67,6 +72,16 @@ export const start = {
 
 const explorerRow = (text) => ({ css: "[data-file-explorer-row]", text });
 const navItem = (text) => ({ css: "button", text });
+// The chip on a Settings nav item: OPTIONAL on AI Provider Accounts up to Orca 1.4.304, then Beta
+// on Artifacts. Orca's CSS sets the first in capitals, so its text reads OPTIONAL.
+const navChip = `(() => {
+  const chips = [...document.querySelectorAll("button span")].filter((e) => e.children.length === 0);
+  return chips.find((e) => e.innerText.trim() === "OPTIONAL") ?? chips.find((e) => e.innerText.trim() === "Beta");
+})()`;
+const navChipRow = `${navChip}?.closest("button")`;
+// From Orca 1.4.291 the Explorer has one search field, under its Search files button, with Match
+// Case and other options in it; before, a Files/Content switch above an open field
+const searchField = 'div:has(> input[data-explorer-query-input="files"])';
 const chatTab = "[data-tab-id][data-active=true]";
 
 export const scenes = {
@@ -76,6 +91,10 @@ export const scenes = {
       { press: "[data-app-rail-item=workspaces]", unless: "#workspace-list-region" },
       { press: 'button[aria-label^="Explorer"]', unless: "[data-orca-explorer-shell]" },
       { sleep: 800 },
+      { press: 'button[aria-label="Search files"]', unless: "input[data-explorer-query-input]" },
+      { sleep: 500 },
+      // Opening the search puts the caret in its field, which rings it
+      { blur: true },
     ],
   },
   // The file's tab in front: the chat's agent row in the left sidebar is no longer the focused one
@@ -311,6 +330,7 @@ export const states = [
     scene: "chat",
     on: "frame",
     recipe: "--muted",
+    orca: { before: "1.4.291" },
     // The segment that is not chosen shows the track
     fill: { css: '[aria-label="Explorer search mode"] [data-state=off]', inset: 4 },
     base: frameLeftOf('[aria-label="Explorer search mode"]'),
@@ -321,17 +341,33 @@ export const states = [
     scene: "chat",
     on: "switch track",
     recipe: "12% of the text color",
+    orca: { before: "1.4.291" },
     fill: { css: '[aria-label="Explorer search mode"] [data-state=on]', inset: 4 },
     base: { css: '[aria-label="Explorer search mode"] [data-state=off]', inset: 4 },
+  },
+  {
+    name: "Right sidebar: search option on",
+    kind: "selected",
+    scene: "chat",
+    on: "search field",
+    recipe: "15% of the text color",
+    orca: { from: "1.4.291" },
+    steps: [
+      { press: 'button[aria-label="Match Case"]', unless: 'button[aria-label="Match Case"][aria-pressed=true]' },
+      { blur: true },
+    ],
+    fill: { css: 'button[aria-label="Match Case"][aria-pressed=true]', inset: 4 },
+    // The field, through its input, which paints nothing of its own
+    base: { css: 'input[data-explorer-query-input="files"]' },
   },
   {
     name: "Right sidebar: Find files field",
     kind: "quiet",
     scene: "chat",
     on: "frame",
-    recipe: "--muted at 60%",
-    fill: { css: 'div:has(> input[data-explorer-query-input="files"])' },
-    base: frameLeftOf('div:has(> input[data-explorer-query-input="files"])'),
+    recipe: "--muted at 60%; from Orca 1.4.291 --background (dark: --input at 30%) inside a --border outline",
+    fill: { css: searchField },
+    base: frameLeftOf(searchField),
   },
   {
     name: "Right sidebar: hovered file",
@@ -569,19 +605,20 @@ export const states = [
     kind: "quiet",
     scene: "settings",
     on: "frame",
-    recipe: "--muted",
-    fill: { css: "span", text: "OPTIONAL", inset: 2 },
-    base: { css: "span", text: "OPTIONAL", side: "left", gap: 6, size: 4 },
+    recipe: "--muted; from Orca 1.4.309 5% of the sidebar's text color",
+    steps: [{ scroll: { js: navChipRow } }],
+    fill: { js: navChip, inset: 2 },
+    base: { js: navChip, side: "left", gap: 6, size: 4 },
   },
   {
     name: "Settings nav: chip, its row hovered",
     kind: "quiet",
     scene: "settings",
     on: "hovered row",
-    recipe: "--muted on --worktree-sidebar-accent at 60%",
-    fill: { css: "span", text: "OPTIONAL", inset: 2 },
-    base: { css: "span", text: "OPTIONAL", side: "left", gap: 6, size: 4 },
-    hover: { css: "button", text: "AI Provider Accounts" },
+    recipe: "--muted on --worktree-sidebar-accent at 60%; from Orca 1.4.309 5% of the sidebar's text color on it at 70%",
+    fill: { js: navChip, inset: 2 },
+    base: { js: navChip, side: "left", gap: 6, size: 4 },
+    hover: { js: navChipRow },
   },
   {
     name: "Settings nav: selected item",
@@ -681,15 +718,15 @@ export const states = [
     base: { css: '[role=radiogroup][aria-label="Left sidebar appearance"]', side: "below", gap: 4, size: 4 },
     hover: true,
   },
-  // Last in Settings: it leaves the AI Provider Accounts page open
+  // Last in Settings: it leaves the chip's page open
   {
     name: "Settings nav: chip, its row selected",
     kind: "quiet",
     scene: "settings",
     on: "selected row",
-    recipe: "--muted on --worktree-sidebar-accent",
-    steps: [{ press: navItem("AI Provider Accounts") }, { scroll: navItem("AI Provider Accounts") }, { sleep: 1000 }],
-    fill: { css: "span", text: "OPTIONAL", inset: 2 },
-    base: { css: "span", text: "OPTIONAL", side: "left", gap: 6, size: 4 },
+    recipe: "--muted on --worktree-sidebar-accent; from Orca 1.4.309 5% of the sidebar's text color on it",
+    steps: [{ press: { js: navChipRow } }, { scroll: { js: navChipRow } }, { sleep: 1000 }],
+    fill: { js: navChip, inset: 2 },
+    base: { js: navChip, side: "left", gap: 6, size: 4 },
   },
 ];
