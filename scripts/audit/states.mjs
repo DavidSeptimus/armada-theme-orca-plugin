@@ -50,6 +50,8 @@
 // surface under it are the real ones. `clone: locator` in place of `html` copies an element of
 // Orca's own. The probe's element is "[data-audit-probe] > *". Each probe is removed after its state.
 
+const cardsHint = `[...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.innerText?.includes("Customize cards anytime"))`;
+
 /** What every theme's window starts as, after scripts/hidden-orca.mjs has set it up. */
 export const start = {
   // The floating workspace's button, which Orca 1.4.283 hides unless this is on
@@ -67,6 +69,12 @@ export const start = {
     // Orca asks for a GitHub star a moment after an agent has answered
     { sleep: 4000 },
     { press: { css: "button", text: "Later" }, if: { css: "button", text: "Later" } },
+    // Orca 1.4.299 opens a tip on what the workspace cards show once an agent has run. Closing it
+    // opens a hint beside the sidebar's options, which closes itself in 8 s.
+    { press: { css: "button", text: "Got it" }, if: { css: "button", text: "Got it" } },
+    { sleep: 9000, if: { js: cardsHint } },
+    // And a card that offers to save the project's setup script, over the left sidebar
+    { press: 'button[aria-label="Dismiss setup scripts"]', if: 'button[aria-label="Dismiss setup scripts"]' },
   ],
 };
 
@@ -83,6 +91,7 @@ const navChipRow = `${navChip}?.closest("button")`;
 // Case and other options in it; before, a Files/Content switch above an open field
 const searchField = 'div:has(> input[data-explorer-query-input="files"])';
 const chatTab = "[data-tab-id][data-active=true]";
+const chatTabByName = { js: '[...document.querySelectorAll("[data-tab-id]")].find((tab) => !tab.innerText.includes("schedule.ts"))' };
 
 export const scenes = {
   // The chat in front, the workspaces in the left sidebar and the Explorer in the right
@@ -100,7 +109,9 @@ export const scenes = {
   // The file's tab in front: the chat's agent row in the left sidebar is no longer the focused one
   file: {
     setup: [{ click: { css: "[data-tab-id]", text: "schedule.ts" } }, { sleep: 1000 }],
-    leave: [{ click: { css: "[data-tab-id]", text: "How booking picks a berth" } }, { sleep: 800 }],
+    // The chat's tab, by not being the file's: Orca 1.4.309 names it after the prompt, where earlier
+    // Orcas asked the agent for a title (How booking picks a berth)
+    leave: [{ click: chatTabByName }, { sleep: 800 }],
   },
   // The chat tab's menu
   menu: {
@@ -130,6 +141,10 @@ export const scenes = {
     leave: [{ press: { css: "button", text: "Back to app" } }, { sleep: 1000 }],
   },
 };
+
+// The workspace card under an agent row, read below the row: from Orca 1.4.309 the row reaches
+// nearly to the card's sides, so a strip beside it lands on the frame
+const cardBelowRow = { side: "below", gap: 2, size: 3 };
 
 const frameLeftOf = (locator) => ({ ...(typeof locator === "string" ? { css: locator } : locator), side: "left", gap: 2, size: 4 });
 
@@ -191,7 +206,7 @@ export const states = [
     on: "current workspace",
     recipe: "light: 12% of the text color into --sidebar-accent; dark: --accent at 70%",
     fill: { css: "[data-focused-agent-pane=true]" },
-    base: { css: "[data-focused-agent-pane=true]", side: "left", gap: 2, size: 4 },
+    base: { css: "[data-focused-agent-pane=true]", ...cardBelowRow },
   },
   {
     name: "Left sidebar: focused agent row, hovered",
@@ -200,7 +215,7 @@ export const states = [
     on: "current workspace",
     recipe: "as the focused row",
     fill: { css: "[data-focused-agent-pane=true]" },
-    base: { css: "[data-focused-agent-pane=true]", side: "left", gap: 2, size: 4 },
+    base: { css: "[data-focused-agent-pane=true]", ...cardBelowRow },
     hover: true,
   },
   // Probes on the frame of the left sidebar: a fresh profile has no bot, no workspace being made
@@ -497,7 +512,7 @@ export const states = [
     on: "current workspace",
     recipe: "--worktree-sidebar-accent",
     fill: { css: "[data-workspace-agent-row]" },
-    base: { css: "[data-workspace-agent-row]", side: "left", gap: 2, size: 4 },
+    base: { css: "[data-workspace-agent-row]", ...cardBelowRow },
     hover: true,
   },
 
