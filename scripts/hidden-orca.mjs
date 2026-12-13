@@ -281,10 +281,12 @@ const MAC_KEY_COMMA = 43;
 
 // The path above a settings page, as one line of words: "Settings General". Up to Orca 1.4.304
 // the steps are split by a "/" in the text, from 1.4.309 by an arrow icon, which has no text.
-const settingsPaths = `[...document.querySelectorAll("nav")].map((nav) => nav.innerText.replace(/\\s*\\/\\s*|\\s+/g, " ").trim())`;
+const pathSeparators = /\s*\/\s*|\s+/g;
+const asPath = (text) => text.replace(pathSeparators, " ").trim();
+const settingsPaths = `[...document.querySelectorAll("nav")].map((nav) => nav.innerText.replace(${pathSeparators}, " ").trim())`;
 const settingsOpen = `${settingsPaths}.some((path) => path.startsWith("Settings "))`;
 /** A check for the page, true once Settings shows the page of this name, such as Appearance. */
-export const settingsPageOpen = (label) => `${settingsPaths}.includes(${JSON.stringify(`Settings ${label}`)})`;
+export const settingsPageOpen = (label) => `${settingsPaths}.includes(${JSON.stringify(asPath(`Settings ${label}`))})`;
 const oldSettingsButton = `document.querySelector("[data-app-rail-item=settings]")`;
 
 // By Orca's Open Settings shortcut, Cmd-comma on a new profile, which Orca reads before the page
