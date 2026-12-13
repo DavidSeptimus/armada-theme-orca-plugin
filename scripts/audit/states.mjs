@@ -72,6 +72,7 @@ export const start = {
     // Orca 1.4.299 opens a tip on what the workspace cards show once an agent has run. Closing it
     // opens a hint beside the sidebar's options, which closes itself in 8 s.
     { press: { css: "button", text: "Got it" }, if: { css: "button", text: "Got it" } },
+    { sleep: 800 },
     { sleep: 9000, if: { js: cardsHint } },
     // And a card that offers to save the project's setup script, over the left sidebar
     { press: 'button[aria-label="Dismiss setup scripts"]', if: 'button[aria-label="Dismiss setup scripts"]' },
@@ -83,7 +84,11 @@ const navItem = (text) => ({ css: "button", text });
 // The chip on a Settings nav item: OPTIONAL on AI Provider Accounts up to Orca 1.4.304, then Beta
 // on Artifacts. Orca's CSS sets the first in capitals, so its text reads OPTIONAL.
 const navChip = `(() => {
-  const chips = [...document.querySelectorAll("button span")].filter((e) => e.children.length === 0);
+  const nav = document.querySelector("[data-settings-sidebar]") ?? document;
+  const chips = [...nav.querySelectorAll("button span")].filter((e) => {
+    const box = e.getBoundingClientRect();
+    return e.children.length === 0 && box.width > 0 && box.height > 0;
+  });
   return chips.find((e) => e.innerText.trim() === "OPTIONAL") ?? chips.find((e) => e.innerText.trim() === "Beta");
 })()`;
 const navChipRow = `${navChip}?.closest("button")`;
@@ -91,7 +96,11 @@ const navChipRow = `${navChip}?.closest("button")`;
 // Case and other options in it; before, a Files/Content switch above an open field
 const searchField = 'div:has(> input[data-explorer-query-input="files"])';
 const chatTab = "[data-tab-id][data-active=true]";
-const chatTabByName = { js: '[...document.querySelectorAll("[data-tab-id]")].find((tab) => !tab.innerText.includes("schedule.ts"))' };
+// The chat's tab by its name, which starts with How in every Orca: the agent's title (How booking
+// picks a berth) up to about Orca 1.4.304, the prompt (How does `book` pick a berth?) in 1.4.309
+const chatTabByName = {
+  js: '[...document.querySelectorAll("[data-tab-id]")].find((tab) => tab.getBoundingClientRect().width > 0 && tab.innerText.trim().startsWith("How "))',
+};
 
 export const scenes = {
   // The chat in front, the workspaces in the left sidebar and the Explorer in the right
@@ -100,7 +109,7 @@ export const scenes = {
       { press: "[data-app-rail-item=workspaces]", unless: "#workspace-list-region" },
       { press: 'button[aria-label^="Explorer"]', unless: "[data-orca-explorer-shell]" },
       { sleep: 800 },
-      { press: 'button[aria-label="Search files"]', unless: "input[data-explorer-query-input]" },
+      { press: 'button[aria-label="Search files"]', if: 'button[aria-label="Search files"]', unless: "input[data-explorer-query-input]" },
       { sleep: 500 },
       // Opening the search puts the caret in its field, which rings it
       { blur: true },
@@ -109,8 +118,6 @@ export const scenes = {
   // The file's tab in front: the chat's agent row in the left sidebar is no longer the focused one
   file: {
     setup: [{ click: { css: "[data-tab-id]", text: "schedule.ts" } }, { sleep: 1000 }],
-    // The chat's tab, by not being the file's: Orca 1.4.309 names it after the prompt, where earlier
-    // Orcas asked the agent for a title (How booking picks a berth)
     leave: [{ click: chatTabByName }, { sleep: 800 }],
   },
   // The chat tab's menu
@@ -381,6 +388,11 @@ export const states = [
     scene: "chat",
     on: "frame",
     recipe: "--muted at 60%; from Orca 1.4.291 --background (dark: --input at 30%) inside a --border outline",
+    // The search option the state before turned on, off again
+    steps: [
+      { press: 'button[aria-label="Match Case"][aria-pressed=true]', if: 'button[aria-label="Match Case"][aria-pressed=true]' },
+      { blur: true },
+    ],
     fill: { css: searchField },
     base: frameLeftOf(searchField),
   },

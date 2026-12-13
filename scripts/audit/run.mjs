@@ -281,7 +281,12 @@ function checkStates() {
     if (!state.fill || !state.base) problems.push("no fill or no base");
     if (!state.on) problems.push("no surface (on)");
     for (const [key, value] of Object.entries(state.orca ?? {})) {
-      if (!["from", "before"].includes(key) || !/^\d+(\.\d+)*$/.test(value)) problems.push(`orca ${key}: ${value}, not from or before a version`);
+      if (!["from", "before"].includes(key) || typeof value !== "string" || !/^\d+(\.\d+)*$/.test(value)) {
+        problems.push(`orca ${key}: ${JSON.stringify(value)}, not from or before a version such as "1.4.291"`);
+      }
+    }
+    if (state.orca?.from && state.orca?.before && state.orca.from.localeCompare(state.orca.before, undefined, { numeric: true }) >= 0) {
+      problems.push(`orca from ${state.orca.from} is not before ${state.orca.before}`);
     }
     if (problems.length > 0) throw new Error(`scripts/audit/states.mjs, ${state.name ?? "a state"}: ${problems.join("; ")}`);
     names.add(state.name);
@@ -291,7 +296,9 @@ function checkStates() {
 // Why a state is not in the Orca measured, from its `orca` range, or null when it is (or when the
 // Orca's version is unknown)
 function notInThisOrca(range) {
-  if (!range || runInfo.orca === "unknown") return null;
+  // The version's numbers, without a suffix such as -beta.2; null when it has none
+  const release = /^\d+(\.\d+)*/.exec(runInfo.orca)?.[0];
+  if (!range || !release) return null;
   const parts = (version) => version.split(".").map(Number);
   const compare = (a, b) => {
     const [x, y] = [parts(a), parts(b)];
@@ -300,8 +307,8 @@ function notInThisOrca(range) {
     }
     return 0;
   };
-  if (range.from && compare(runInfo.orca, range.from) < 0) return `not in Orca ${runInfo.orca}: from ${range.from} on`;
-  if (range.before && compare(runInfo.orca, range.before) >= 0) return `not in Orca ${runInfo.orca}: before ${range.before} only`;
+  if (range.from && compare(release, range.from) < 0) return `not in Orca ${runInfo.orca}: from ${range.from} on`;
+  if (range.before && compare(release, range.before) >= 0) return `not in Orca ${runInfo.orca}: before ${range.before} only`;
   return null;
 }
 

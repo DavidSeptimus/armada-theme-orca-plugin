@@ -221,7 +221,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     // The window's own layout choices, which Orca keeps apart from its settings. An Orca that lacks
     // one ignores it, or refuses it, which is the same here.
     if (Object.keys(ui).length > 0) {
-      await page.evaluate(`window.api.ui?.set?.(${JSON.stringify(ui)})?.catch?.(() => {})`);
+      await page.evaluate(`(() => { try { return window.api.ui?.set?.(${JSON.stringify(ui)})?.catch?.(() => {}); } catch {} })()`);
     }
     // The welcome flow, which a new profile opens over the window
     await page.evaluate(
