@@ -210,7 +210,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     throw new Error("The second Orca did not start within a minute");
   }
 
-  async function prepareWindow(page, theme, settings) {
+  async function prepareWindow(page, theme, settings, ui) {
     const themeId = `plugin:${pluginKey}/${theme.id}`;
     await page.evaluate(`window.api.settings.set(${JSON.stringify({
       ...settings,
@@ -218,6 +218,11 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
       [`pluginAppTheme${theme.slot}`]: themeId,
       [`terminalTheme${theme.slot}`]: themeId,
     })})`);
+    // The window's own layout choices, which Orca keeps apart from its settings. An Orca that lacks
+    // one ignores it, or refuses it, which is the same here.
+    if (Object.keys(ui).length > 0) {
+      await page.evaluate(`(() => { try { return window.api.ui?.set?.(${JSON.stringify(ui)})?.catch?.(() => {}); } catch {} })()`);
+    }
     // The welcome flow, which a new profile opens over the window
     await page.evaluate(
       `window.api.onboarding.update({ closedAt: Date.now(), outcome: "dismissed", checklist: { dismissed: true } })`,
@@ -250,10 +255,11 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
 
   /**
    * Makes the files, starts a new Orca with the themes installed and the sample project added, and
-   * selects the theme. Returns the window. `settings` are Orca settings to set besides the theme;
-   * they are set before the window reloads, so they apply to one that is read at load.
+   * selects the theme. Returns the window. `settings` are Orca settings to set besides the theme,
+   * and `ui` the window's layout choices (window.api.ui); both are set before the window reloads,
+   * so they apply to one that is read at load.
    */
-  async function start(theme, settings = {}) {
+  async function start(theme, settings = {}, ui = {}) {
     await mkdir(workDir, { recursive: true });
     await installFakeClaude();
     await stagePlugin();
@@ -261,7 +267,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     const page = await launch();
     orca("plugin", "install", stagedPlugin);
     orca("repo", "add", "--path", projectDir);
-    return prepareWindow(page, theme, settings);
+    return prepareWindow(page, theme, settings, ui);
   }
 
   /** Stops the second Orca and removes its profile and the sample project. */

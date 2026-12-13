@@ -232,7 +232,7 @@ a few pixels on each side (`inset`), or a strip outside it (`side`, `gap`, `size
 usually best read from a strip of the surface beside the element, clear of shadows.
 
 A state on a surface no scene shows needs a scene: steps that open it (`click`, `press`, `key`,
-`openSettings`, `scroll`, `waitFor`, `sleep`) and steps that close it again. For the example:
+`openSettings`, `scroll`, `blur`, `waitFor`, `sleep`) and steps that close it again. For the example:
 
 ```js
 ports: {
@@ -244,6 +244,11 @@ ports: {
 What a fresh profile cannot show (a bot, a workspace being made) can be a probe: an element with
 Orca's own classes, placed on the real surface so Orca's CSS paints it there. The states of the left
 sidebar's bots are examples.
+
+A state for a part Orca added or took away says which versions have it, as
+`orca: { from: "1.4.291" }` or `orca: { before: "1.4.291" }`. In another Orca it is skipped, and the
+report says so, where a state that finds nothing is "not measured". The Explorer's search states
+are examples.
 
 Then run `npm run audit -- dark`, and check that state's screenshot in `build/audit/dark/` and that
 its reading has no "(?)".

@@ -137,6 +137,8 @@ async function runSteps(page, steps = []) {
       if (!found) throw new Error(`Nothing to scroll to matches ${describe(step.scroll)}`);
     } else if (step.waitFor) {
       await page.waitFor(`!!${find}(${J(step.waitFor)})`, describe(step.waitFor));
+    } else if (step.blur) {
+      await page.evaluate(`document.activeElement?.blur?.()`);
     } else if (step.sleep) {
       await page.sleep(step.sleep);
     } else {
@@ -200,6 +202,13 @@ async function measure(page, themeName) {
   for (const [index, state] of states.entries()) {
     const shot = `${themeName}/${String(index + 1).padStart(2, "0")}-${slug(state.name)}.png`;
     const result = { name: state.name, kind: state.kind, on: state.on, recipe: state.recipe ?? null };
+    const absent = notInThisOrca(state.orca);
+    if (absent) {
+      Object.assign(result, { error: absent, skipped: true });
+      console.log(`  skipped: ${state.name}: ${absent}`);
+      results.push(result);
+      continue;
+    }
     try {
       if (state.scene !== scene) {
         if (scene) await runSteps(page, scenes[scene].leave);
@@ -271,9 +280,36 @@ function checkStates() {
     if (!Object.hasOwn(scenes, state.scene)) problems.push(`no scene named ${state.scene}`);
     if (!state.fill || !state.base) problems.push("no fill or no base");
     if (!state.on) problems.push("no surface (on)");
+    for (const [key, value] of Object.entries(state.orca ?? {})) {
+      if (!["from", "before"].includes(key) || typeof value !== "string" || !/^\d+(\.\d+)*$/.test(value)) {
+        problems.push(`orca ${key}: ${JSON.stringify(value)}, not from or before a version such as "1.4.291"`);
+      }
+    }
+    if (state.orca?.from && state.orca?.before && state.orca.from.localeCompare(state.orca.before, undefined, { numeric: true }) >= 0) {
+      problems.push(`orca from ${state.orca.from} is not before ${state.orca.before}`);
+    }
     if (problems.length > 0) throw new Error(`scripts/audit/states.mjs, ${state.name ?? "a state"}: ${problems.join("; ")}`);
     names.add(state.name);
   }
+}
+
+// Why a state is not in the Orca measured, from its `orca` range, or null when it is (or when the
+// Orca's version is unknown)
+function notInThisOrca(range) {
+  // The version's numbers, without a suffix such as -beta.2; null when it has none
+  const release = /^\d+(\.\d+)*/.exec(runInfo.orca)?.[0];
+  if (!range || !release) return null;
+  const parts = (version) => version.split(".").map(Number);
+  const compare = (a, b) => {
+    const [x, y] = [parts(a), parts(b)];
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+      if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+    }
+    return 0;
+  };
+  if (range.from && compare(release, range.from) < 0) return `not in Orca ${runInfo.orca}: from ${range.from} on`;
+  if (range.before && compare(release, range.before) >= 0) return `not in Orca ${runInfo.orca}: before ${range.before} only`;
+  return null;
 }
 
 function orcaVersion() {
@@ -307,7 +343,7 @@ for (const name of themeNames) {
   let page;
   try {
     console.log(`${name}: starting a second, hidden Orca`);
-    page = await second.start(theme, start.settings);
+    page = await second.start(theme, start.settings, start.ui);
     for (const command of start.orca) second.orca(...command, "--worktree", second.worktree);
     await page.waitFor(`document.body.innerText.includes(${J(start.waitForText)})`, `"${start.waitForText}"`);
     await runSteps(page, start.steps);
