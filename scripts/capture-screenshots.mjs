@@ -24,6 +24,7 @@ import {
   hiddenOrca,
   openSettings,
   pluginDir,
+  settingsPageOpen,
   THEMES,
   width,
 } from "./hidden-orca.mjs";
@@ -228,10 +229,7 @@ async function shootSettings(page) {
     await page.waitFor(`!!(${settingsItem(label)})`, label);
     await page.evaluate(`(${settingsItem(label)}).click()`);
     // The page is named in the path above it
-    await page.waitFor(
-      `[...document.querySelectorAll("nav")].some((nav) => nav.innerText.replace(/\\s+/g, " ").trim() === ${JSON.stringify(`Settings / ${label}`)})`,
-      `the ${label} page`,
-    );
+    await page.waitFor(settingsPageOpen(label), `the ${label} page`);
     await shoot(page, name);
   }
 }
