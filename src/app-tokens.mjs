@@ -38,7 +38,7 @@ export const appTokens = (colors) => ({
   "--popover": colors.neutral30,
   "--popover-foreground": colors.neutral140,
   // The outline of menus, popovers, dialogs and the command palette: Tachi
-  // Code's menu.border. --border is the menu's own color and is lost on it.
+  // Code's menu.border, opaque, a step above the popover.
   "--floating-border": colors.neutral40,
   // The lines between groups in a menu: Tachi Code's menu.separatorBackground
   "--menu-separator": colors.neutral50,
@@ -58,7 +58,11 @@ export const appTokens = (colors) => ({
   // menus hover with a gray of their own.
   "--accent": HOVER_GRAY,
   "--accent-foreground": colors.neutral140,
-  "--border": colors.neutral30,
+  // Translucent, as Orca's own dark border is: about neutral30 on the shell, so
+  // it stays as quiet as the sidebar edges, and about neutral50 on a popover,
+  // which is itself neutral30. Orca draws lines inside popovers and dialogs
+  // (the find bar, Quick Open, dialog dividers) with --border.
+  "--border": colors.lightTint12,
   "--input": colors.neutral40,
   "--ring": colors.blue90,
   // One blue from light to dark, as Orca's own chart colors are. Orca also
