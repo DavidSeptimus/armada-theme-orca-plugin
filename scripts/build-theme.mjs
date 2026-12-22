@@ -9,15 +9,18 @@
 // src/app-tokens-light.mjs, and the code colors Orca needs on top of the
 // theme's in src/token-colors.mjs and src/token-colors-light.mjs. The two
 // themes are built the same way and share no colors: each takes its code
-// colors from its own source. A theme's code colors are cut down to what Orca
-// reads and to Orca's 16 KiB limit on a theme file; see compactTokenColors
-// below.
+// colors from its own source. A theme's code colors are a curated base layer
+// (src/syntax-base.mjs) and the languages listed in src/syntax-languages.mjs,
+// each in Tachi Code's colors; see composeTokenColors below. The build fails
+// when they don't fit Orca's 16 KiB limit on a theme file.
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { appTokens } from "../src/app-tokens.mjs";
 import { appTokens as lightAppTokens } from "../src/app-tokens-light.mjs";
 import { grammarNames } from "../src/grammar-names.mjs";
+import { baseScopes } from "../src/syntax-base.mjs";
+import { languages } from "../src/syntax-languages.mjs";
 import { tokenColors } from "../src/token-colors.mjs";
 import { tokenColors as lightTokenColors } from "../src/token-colors-light.mjs";
 
@@ -308,13 +311,16 @@ function checkedTokens(name, appTokens) {
 
 // ----------------------------------------------------------- code colors --
 
-// Orca's editor is Monaco. Its built-in languages report Monaco's token
-// names, and Orca colors each by one TextMate scope from a fixed table
-// (MONACO_TOKEN_SCOPES in plugin-monaco-token-rules.ts in stablyai/orca).
-// Only a scope that reaches one of these colors a built-in language. Any
-// other scope is read only by a syntax plugin that hands Monaco raw TextMate
-// scopes.
-const BUILT_IN_SCOPES = [
+// The scopes Orca's own highlighting reads, from Orca 1.4.319 and, for the
+// few it no longer reads, the Orca versions before it that the manifest allows
+// (plugin-monaco-token-rules.ts and markdown-monaco-theme-rules.ts in
+// stablyai/orca). Monaco's languages, and syntax plugins, whose TextMate
+// scopes Orca folds onto Monaco's names, read the first list. Markdown files
+// and the code blocks in them read the second. Each scope must come out of
+// the build styled as the theme styles it, which the base sees to: a scope
+// it leaves out fails the build.
+export const ORCA_SCOPES = [
+  // MONACO_TOKEN_SCOPES
   "comment",
   "string",
   "constant.character.escape",
@@ -334,7 +340,6 @@ const BUILT_IN_SCOPES = [
   "entity.name.type",
   "variable",
   "variable.parameter",
-  "support.variable",
   "support.function",
   "entity.name.function",
   "entity.name.tag",
@@ -346,48 +351,66 @@ const BUILT_IN_SCOPES = [
   "markup.bold",
   "markup.quote",
   "meta.separator",
+  // Orca before 1.4.307: Monaco's Markdown, and the Markdown scopes the
+  // theme could style there
+  "support.variable",
   "entity.name.section.markdown",
   "punctuation.definition.heading.markdown",
+  // PIERRE_TOKEN_TO_SCOPE, those not above
+  "markup.bold.italic",
+  "markup.strikethrough",
+  "string.other.link.title.markdown",
+  "punctuation.definition.list.begin.markdown",
+  "variable.other.constant",
+  "storage.type",
+  "storage.type.class.jsdoc",
+  "meta.preprocessor",
+  "variable.language",
+  "entity.name.label",
+  "support.class.component",
+  "meta.tag.sgml",
+  "entity.other.attribute-name.class.css",
+  "entity.other.attribute-name.id.css",
+  "entity.other.attribute-name.pseudo-class.css",
+  "punctuation.section.embedded",
+  "markup.inserted",
+  "markup.deleted",
+  "support.type.primitive",
 ];
 
-// Languages whose own scopes are kept while the file has room, first to
-// last. Java and Kotlin come last: Armada colors them through semantic
-// tokens and parent-scope selectors, neither of which Orca reads.
-const LANGUAGE_ORDER = [
-  "markdown",
-  "ts",
-  "tsx",
-  "js",
-  "jsx",
-  "json",
-  "html",
-  "css",
-  "scss",
-  "less",
-  "yaml",
-  "toml",
-  "python",
-  "rust",
-  "go",
-  "shell",
-  "diff",
-  "sql",
-  "xml",
-  "c",
-  "cpp",
-  "cs",
-  "ruby",
-  "php",
-  // A handful of scopes each, which Orca shows in a Markdown file's code
-  // blocks. Unnamed, they would come after Java and Kotlin, which it doesn't.
-  "elixir",
-  "swift",
-  "java",
-  "kotlin",
-];
-
-const isWithin = (scope, selector) =>
-  scope === selector || scope.startsWith(`${selector}.`);
+/**
+ * Each simple selector's own style in a `tokenColors` list: per property, the
+ * last rule to set it. A selector with a parent scope (`a b`) is left out of
+ * `styles`, as Orca does not read it, and kept in `nested` as
+ * [parent, scope, settings] where it has two parts.
+ */
+function selectorStyles(tokenColors) {
+  const styles = new Map();
+  const nested = [];
+  let parentScope = 0;
+  for (const rule of tokenColors) {
+    const scopes = [rule.scope ?? []].flat().flatMap((s) => s.split(","));
+    for (const selector of scopes.map((s) => s.trim()).filter(Boolean)) {
+      if (/\s/.test(selector)) {
+        parentScope += 1;
+        const parts = selector.split(/[\s>]+/).filter(Boolean);
+        if (parts.length === 2) {
+          nested.push([parts[0], parts[1], rule.settings]);
+        }
+        continue;
+      }
+      const style = { ...styles.get(selector) };
+      if (rule.settings.foreground !== undefined) {
+        style.foreground = rule.settings.foreground.toLowerCase();
+      }
+      if (rule.settings.fontStyle !== undefined) {
+        style.fontStyle = rule.settings.fontStyle;
+      }
+      styles.set(selector, style);
+    }
+  }
+  return { styles, nested, parentScope };
+}
 
 /** The style Orca resolves for `scope`: per property, the longest selector
  *  that is a dot-prefix of it. */
@@ -400,8 +423,49 @@ function resolveStyle(styles, scope) {
   return out;
 }
 
+/**
+ * The style VS Code resolves for `scope` inside `parent`: a selector with a
+ * parent scope (`parent scope`) wins over a simple one that matches as deep.
+ */
+function resolveStyleWithin(styles, nested, scope, parent) {
+  const isWithin = (inner, selector) =>
+    inner === selector || inner.startsWith(`${selector}.`);
+  const parts = scope.split(".");
+  const best = {};
+  for (let length = 1; length <= parts.length; length += 1) {
+    for (const [key, value] of Object.entries(
+      styles.get(parts.slice(0, length).join(".")) ?? {},
+    )) {
+      best[key] = [length, 0, value];
+    }
+  }
+  for (const [outer, inner, settings] of nested) {
+    if (!isWithin(scope, inner) || !isWithin(parent, outer)) {
+      continue;
+    }
+    const rank = [depth(inner), 1];
+    for (const [key, setting] of [
+      ["foreground", settings.foreground?.toLowerCase()],
+      ["fontStyle", settings.fontStyle],
+    ]) {
+      const [length = 0, withParent = 0] = best[key] ?? [];
+      if (
+        setting !== undefined &&
+        (rank[0] > length || (rank[0] === length && rank[1] >= withParent))
+      ) {
+        best[key] = [...rank, setting];
+      }
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(best).map(([key, [, , value]]) => [key, value]),
+  );
+}
+
 const sameStyle = (a, b) =>
   a.foreground === b.foreground && a.fontStyle === b.fontStyle;
+
+const depth = (selector) => selector.split(".").length;
 
 /** One rule per style, each split to Orca's scopes-per-rule limit. */
 function groupRules(styles) {
@@ -426,166 +490,234 @@ function groupRules(styles) {
 }
 
 /**
- * Cuts a VS Code `tokenColors` list down to what Orca reads and what fits.
- *
- *  1. Selectors with a parent scope (`a b`) are dropped: Orca does not read
- *     them.
- *  2. Each selector keeps the style VS Code would resolve for it, the later
- *     rule winning per property.
- *  3. A selector that resolves to the same style without its own rule is
- *     dropped: its parent scope already colors it.
- *  4. What is left is added in order of what it reaches until the file is
- *     full: the theme's Orca-only rules, the scopes Orca's built-in languages
- *     read, then the scopes that belong to no one language, then each
- *     language in LANGUAGE_ORDER, then each other language, fewest selectors
- *     first. A language is added whole or not at all.
+ * Drops each selector whose style the others already give it, deepest
+ * first, so a dropped selector's children resolve through the same parent
+ * it did. Returns the dropped selectors.
  */
-export function compactTokenColors(
-  tokenColors,
-  alwaysKept,
-  editorBackground,
-  editorForeground,
-  fits,
-) {
-  const report = { parentScope: 0, redundant: 0, lowContrast: [], cut: [] };
-  const styles = new Map();
-  for (const rule of tokenColors) {
-    const scopes = [rule.scope ?? []].flat().flatMap((s) => s.split(","));
-    for (const selector of scopes.map((s) => s.trim()).filter(Boolean)) {
-      if (/\s/.test(selector)) {
-        report.parentScope += 1;
-        continue;
-      }
-      const style = { ...styles.get(selector) };
-      if (rule.settings.foreground !== undefined) {
-        style.foreground = rule.settings.foreground.toLowerCase();
-      }
-      if (rule.settings.fontStyle !== undefined) {
-        style.fontStyle = rule.settings.fontStyle;
-      }
-      // Re-set, so the map keeps the order of each selector's last rule
-      styles.delete(selector);
-      styles.set(selector, style);
-    }
-  }
-
-  // Every segment that comes before another in a selector of the theme's,
-  // taken before redundant selectors are dropped: see knownSuffix below
-  const inner = new Set(
-    [...styles.keys()].flatMap((selector) => selector.split(".").slice(0, -1)),
-  );
-
-  // Deepest first: a dropped selector's children then resolve through the
-  // same parent it did.
-  const byDepth = [...styles.keys()].sort(
-    (a, b) => b.split(".").length - a.split(".").length,
-  );
+function dropRedundant(styles) {
+  const dropped = [];
+  const byDepth = [...styles.keys()].sort((a, b) => depth(b) - depth(a));
   for (const selector of byDepth) {
     const own = styles.get(selector);
     styles.delete(selector);
-    if (sameStyle(resolveStyle(styles, selector), resolveStyle(new Map([...styles, [selector, own]]), selector))) {
-      report.redundant += 1;
+    if (sameStyle(resolveStyle(styles, selector), own)) {
+      dropped.push(selector);
     } else {
       styles.set(selector, own);
     }
   }
+  return dropped;
+}
 
-  // Orca replaces a code color under 3:1 on the editor with its own. Armada's
-  // dimmest colors are under it on purpose, so each moves toward the editor
-  // text only as far as it must, and stays the dimmest thing on the line.
+/**
+ * Moves a color under 3:1 on the editor toward the editor text only as far as
+ * it must: Orca replaces such a code color with its own. Armada's dimmest
+ * colors are under it on purpose, and stay the dimmest thing on the line.
+ */
+function liftTo3(editorBackground, editorForeground) {
   const background = parseHex(editorBackground);
   const text = parseHex(editorForeground);
   const hex = (rgb) =>
     `#${rgb.slice(0, 3).map((c) => c.toString(16).padStart(2, "0")).join("")}`;
-  const readable = new Map();
-  for (const [selector, style] of styles) {
-    if (!style.foreground) {
-      continue;
-    }
-    if (!readable.has(style.foreground)) {
-      const from = over(style.foreground, editorBackground);
-      let color = from;
-      for (let step = 1; contrast(color, background) < CODE_CONTRAST; step += 1) {
-        color = from.map((c, i) => Math.round(c + ((text[i] - c) * step) / 100));
+  const cache = new Map();
+  return (color) => {
+    if (!cache.has(color)) {
+      const from = over(color, editorBackground);
+      let lifted = from;
+      for (let step = 1; contrast(lifted, background) < CODE_CONTRAST; step += 1) {
+        lifted = from.map((c, i) => Math.round(c + ((text[i] - c) * step) / 100));
       }
-      readable.set(style.foreground, hex(color));
+      cache.set(color, {
+        color: hex(lifted),
+        moved: hex(lifted) !== hex(from),
+      });
     }
-    const lifted = readable.get(style.foreground);
-    if (lifted !== hex(over(style.foreground, editorBackground))) {
-      report.lowContrast.push(`${selector} ${style.foreground} -> ${lifted}`);
-      style.foreground = lifted;
-    }
-  }
-
-  // A last segment that is a language's own: one named in LANGUAGE_ORDER or
-  // in src/grammar-names.mjs, or, for a language Shiki lacks, one that ends at
-  // least three selectors and never comes before another segment. A grammar's
-  // name is the last segment of its scopes, so a word such as `begin` in
-  // `punctuation.definition.parameters.begin.bracket.round.php` names a part
-  // of the code, and a selector it ends is a shared one.
-  const knownSuffix = new Set([...LANGUAGE_ORDER, ...grammarNames]);
-  for (const selector of styles.keys()) {
-    const parts = selector.split(".");
-    if (parts.length > 2) {
-      const last = parts.at(-1);
-      const count = [...styles.keys()].filter((s) => s.endsWith(`.${last}`)).length;
-      if (
-        count >= 3 &&
-        !inner.has(last) &&
-        !BUILT_IN_SCOPES.some((scope) => scope.endsWith(`.${last}`) || scope === last)
-      ) {
-        knownSuffix.add(last);
-      }
-    }
-  }
-  const languageOf = (selector) => {
-    const last = selector.split(".").at(-1);
-    return knownSuffix.has(last) ? last : undefined;
+    return cache.get(color);
   };
-  // The languages LANGUAGE_ORDER doesn't name come after it, each a tier of
-  // its own, fewest selectors first, so the room left keeps as many as it can
-  const unlisted = new Map();
-  for (const selector of styles.keys()) {
-    const language = languageOf(selector);
-    if (language && !LANGUAGE_ORDER.includes(language)) {
-      unlisted.set(language, (unlisted.get(language) ?? 0) + 1);
+}
+
+/**
+ * The code colors of one theme, in layers:
+ *
+ *  1. Orca's own: every selector of the Orca-only rules (`orcaScopes`).
+ *  2. The base: each scope of `base`, styled as the theme styles the scope
+ *     itself or the one its `as` names.
+ *  3. Each language of `languages`, highest priority first: every selector
+ *     of the theme's whose last segment is one of the language's suffixes,
+ *     and each scope of its `within`, styled as the theme styles it inside
+ *     the parent scope named there.
+ *
+ * Every style is the one the theme resolves for the selector, from
+ * `tokenColors`, the theme's rules with the Orca-only ones last. A selector
+ * is in the first layer that names it, and a selector whose style the rest
+ * already give it is dropped, so an overlay holds only what differs from the
+ * base. `size` measures a theme file holding the given rules; when the file
+ * is over `maxBytes` this throws, naming what each layer costs.
+ */
+export function composeTokenColors({
+  tokenColors,
+  orcaScopes,
+  base,
+  languages,
+  editorBackground,
+  editorForeground,
+  size,
+  maxBytes,
+  knownLanguages = [],
+}) {
+  const { styles, nested, parentScope } = selectorStyles(tokenColors);
+  const lift = liftTo3(editorBackground, editorForeground);
+  const lowContrast = new Map();
+  const styled = (selector, from = selector, parent = undefined) => {
+    const style = parent
+      ? resolveStyleWithin(styles, nested, from, parent)
+      : resolveStyle(styles, from);
+    if (style.foreground !== undefined) {
+      const { color, moved } = lift(style.foreground);
+      if (moved) {
+        lowContrast.set(selector, `${selector} ${style.foreground} -> ${color}`);
+      }
+      style.foreground = color;
     }
-  }
-  const otherLanguages = [...unlisted]
-    .sort(([a, m], [b, n]) => m - n || (a < b ? -1 : a > b ? 1 : 0))
-    .map(([language]) => language);
-  const reachesBuiltIn = (selector) =>
-    BUILT_IN_SCOPES.some((scope) => isWithin(scope, selector));
-  const tiers = [
-    ["Orca's own rules", (s) => alwaysKept.has(s)],
-    ["built-in languages", (s) => reachesBuiltIn(s)],
-    ["shared scopes", (s) => languageOf(s) === undefined],
-    ...[...LANGUAGE_ORDER, ...otherLanguages].map((language) => [
-      language,
-      (s) => languageOf(s) === language,
-    ]),
+    return style;
+  };
+
+  const seen = new Set();
+  const layer = (name, entries) => {
+    const fresh = entries.filter(([selector]) => !seen.has(selector));
+    for (const [selector] of fresh) {
+      seen.add(selector);
+    }
+    return { name, styles: new Map(fresh) };
+  };
+  const ofLanguage = (suffixes) =>
+    [...styles.keys()]
+      .filter((selector) => depth(selector) > 1)
+      .filter((selector) => suffixes.includes(selector.split(".").at(-1)))
+      .map((selector) => [selector, styled(selector)]);
+
+  const layers = [
+    layer("Orca", [...orcaScopes].map((selector) => [selector, styled(selector)])),
+    layer(
+      "base",
+      base.map(({ scope, as }) => {
+        const style = styled(scope, as);
+        if (style.foreground === undefined && style.fontStyle === undefined) {
+          throw new Error(`The base scope ${as ?? scope} has no style in the theme`);
+        }
+        return [scope, style];
+      }),
+    ),
+    ...languages.map(({ id, suffixes, within = [] }) =>
+      layer(id, [
+        ...ofLanguage(suffixes),
+        ...within.map(({ scope, parent }) => [scope, styled(scope, scope, parent)]),
+      ]),
+    ),
   ];
 
+  // Built up a layer at a time, so each layer's bytes are what it adds
   const kept = new Map();
-  const remaining = new Map(styles);
-  for (const [name, belongs] of tiers) {
-    const tier = [...remaining].filter(([selector]) => belongs(selector));
-    if (tier.length === 0) {
+  const redundant = [];
+  let bytes = size([]);
+  const report = [];
+  for (const { name, styles: own } of layers) {
+    for (const [selector, style] of own) {
+      kept.set(selector, style);
+    }
+    const dropped = dropRedundant(kept);
+    redundant.push(...dropped.map((selector) => `${name}: ${selector}`));
+    const total = size(groupRules(kept));
+    report.push({
+      name,
+      selectors: [...own.keys()].filter((selector) => kept.has(selector)).length,
+      bytes: total - bytes,
+      total,
+    });
+    bytes = total;
+  }
+
+  // What each language not listed would add on top of the listed ones
+  const listed = new Set(languages.flatMap(({ suffixes }) => suffixes));
+  const unlisted = [];
+  for (const id of knownLanguages.filter((id) => !listed.has(id))) {
+    const own = ofLanguage([id]).filter(([selector]) => !kept.has(selector));
+    if (own.length === 0) {
       continue;
     }
-    for (const [selector] of tier) {
-      remaining.delete(selector);
-    }
-    const candidate = new Map([...kept, ...tier]);
-    if (fits(groupRules(candidate))) {
-      for (const [selector, style] of tier) {
-        kept.set(selector, style);
-      }
-    } else {
-      report.cut.push(`${name} (${tier.length})`);
+    const trial = new Map([...kept, ...own]);
+    dropRedundant(trial);
+    const added = size(groupRules(trial)) - bytes;
+    if (added > 0) {
+      unlisted.push({ name: id, bytes: added });
     }
   }
-  return { rules: groupRules(kept), kept: kept.size, report };
+  unlisted.sort((a, b) => b.bytes - a.bytes);
+
+  // The theme's selectors no layer carries and whose style the file doesn't
+  // give them otherwise, by last segment: what the curation leaves out
+  const uncarried = new Map();
+  for (const [selector] of styles) {
+    if (seen.has(selector)) {
+      continue;
+    }
+    const own = resolveStyle(styles, selector);
+    if (own.foreground !== undefined) {
+      own.foreground = lift(own.foreground).color;
+    }
+    if (!sameStyle(resolveStyle(kept, selector), own)) {
+      const last = selector.split(".").at(-1);
+      uncarried.set(last, (uncarried.get(last) ?? 0) + 1);
+    }
+  }
+
+  // Orca's own highlighting must see every scope it reads as the theme
+  // styles it, which only the base and the Orca layer can give it
+  const intended = new Map(styles);
+  for (const { scope, as } of base) {
+    intended.set(scope, resolveStyle(styles, as ?? scope));
+  }
+  const unread = ORCA_SCOPES.filter((scope) => {
+    const want = resolveStyle(intended, scope);
+    if (want.foreground !== undefined) {
+      want.foreground = lift(want.foreground).color;
+    }
+    return !sameStyle(resolveStyle(kept, scope), want);
+  });
+  if (unread.length > 0) {
+    throw new Error(
+      `Orca reads ${unread.join(", ")}, which the base doesn't style as the theme does`,
+    );
+  }
+
+  const rules = groupRules(kept);
+  const result = {
+    rules,
+    kept: kept.size,
+    report: {
+      parentScope,
+      redundant,
+      lowContrast: [...lowContrast]
+        .filter(([selector]) => kept.has(selector))
+        .map(([, line]) => line),
+      layers: report,
+      unlisted,
+      uncarried: [...uncarried]
+        .sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
+        .map(([last, count]) => `${last} ${count}`),
+    },
+  };
+  if (bytes > maxBytes) {
+    const lines = report.map(
+      ({ name, bytes: added, total }) => `${name} +${added} (${total})`,
+    );
+    const error = new Error(
+      `The code colors need ${bytes} of ${maxBytes} bytes. Bytes per layer, running total in brackets:\n  ${lines.join("\n  ")}\nDrop the language with the lowest priority in src/syntax-languages.mjs, or a scope of src/syntax-base.mjs.`,
+    );
+    error.result = result;
+    throw error;
+  }
+  return result;
 }
 
 // --------------------------------------------------------- terminal theme --
@@ -665,16 +797,19 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   const serialize = (tokenColors) =>
     JSON.stringify({ schemaVersion: 1, base: theme.type, tokens, tokenColors });
 
-  const { rules, kept, report } = compactTokenColors(
+  const { rules, kept, report } = composeTokenColors({
     // The Orca-only rules last, so they win over the theme's own
-    [...theme.tokenColors, ...orcaTokenColors],
-    new Set(orcaTokenColors.flatMap((rule) => rule.scope)),
-    tokens["--editor-surface"],
-    tokens["--foreground"],
+    tokenColors: [...theme.tokenColors, ...orcaTokenColors],
+    orcaScopes: new Set(selectorStyles(orcaTokenColors).styles.keys()),
+    base: baseScopes,
+    languages: [...languages].sort((a, b) => a.priority - b.priority),
+    editorBackground: tokens["--editor-surface"],
+    editorForeground: tokens["--foreground"],
     // One byte for the file's closing newline
-    (candidate) =>
-      Buffer.byteLength(serialize(candidate)) + 1 <= THEME_FILE_MAX_BYTES,
-  );
+    size: (rules) => Buffer.byteLength(serialize(rules)) + 1,
+    maxBytes: THEME_FILE_MAX_BYTES,
+    knownLanguages: [...grammarNames, "html"],
+  });
 
   const terminal = {};
   for (const [slot, keys] of Object.entries(TERMINAL)) {
@@ -691,11 +826,24 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   console.log(
     `  ${kept} code scopes in ${rules.length} rules; theme file ${Buffer.byteLength(themeFile) + 1} of ${THEME_FILE_MAX_BYTES} bytes`,
   );
+  console.log(`  bytes per layer, running total in brackets:`);
+  for (const { name, selectors, bytes, total } of report.layers) {
+    console.log(`    ${name.padEnd(8)} ${String(selectors).padStart(4)} scopes  +${bytes} (${total})`);
+  }
   console.log(
-    `  dropped: ${report.parentScope} selectors with a parent scope, ${report.redundant} that repeat their parent's style`,
+    `  left out: ${report.parentScope} selectors with a parent scope, ${report.redundant.length} that repeat what a parent gives`,
   );
-  if (report.cut.length > 0) {
-    console.log(`  cut to fit: ${report.cut.join(", ")}`);
+  if (report.uncarried.length > 0) {
+    console.log(
+      `  selectors no layer carries, by last segment: ${report.uncarried.join(", ")}`,
+    );
+  }
+  if (report.unlisted.length > 0) {
+    console.log(
+      `  languages not listed, bytes each would add: ${report.unlisted
+        .map(({ name, bytes }) => `${name} ${bytes}`)
+        .join(", ")}`,
+    );
   }
   if (report.lowContrast.length > 0) {
     console.log(
@@ -717,7 +865,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   };
 }
 
-// Run, not imported: the tests import compactTokenColors
+// Run, not imported: the tests import composeTokenColors
 if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))

@@ -7,6 +7,26 @@
   dividers and the agent cards in the Getting started dialog. They were the popover's own
   color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border is, so
   on the rest of the app it stays about as quiet as before.
+- The code colors are rebuilt in layers. A base of Armada's color for each kind of token
+  (comments, strings, keywords, functions, types, properties, tags, headings and so on) covers
+  every language. On top of it come the colors Armada gives Java, Kotlin, TypeScript, TSX,
+  JavaScript, JSX, Go, Python, Rust, Markdown, JSON, YAML, shell, CSS, HTML, SCSS, TOML, PHP,
+  Ruby, C++, C, Less and XML. Before, the theme file kept Tachi Code's rules in the order they
+  came until it was full.
+- In a Markdown file's source, inline code is pink in Armada and green in Armada Light, no longer
+  Orca's own orange and red. A component in a JSX or TSX code block there is orange in Armada
+  and brown in Armada Light.
+- Armada: in the editor, a TypeScript, TSX or JavaScript parameter is no longer italic.
+- Code that a syntax plugin's grammar marks as invalid is the text color in both themes, no
+  longer Orca's red.
+- In Orca before 1.4.307, whose Markdown code blocks read each language's own scopes, more of
+  them take Armada's colors: JSON keys' quotes; Python's decorators, `self`, built-ins and
+  parameters; Go's type references, parameters and built-ins, and in Armada Light its struct
+  fields; Rust's paths, lifetimes, macros, constants, `Some`, `Ok` and `Err`.
+- The themes no longer carry their few colors for Groovy, HLSL, Elixir, C#, Swift, Clojure,
+  HCL, Haskell, Makefile, Elm, MDX, CoffeeScript, Edge, Sass, INI, Mermaid, diff and log files,
+  nor Armada's cyan for a Markdown heading underlined with `===`. Only Orca before 1.4.307 read
+  them, in Markdown code blocks.
 
 ## 1.4.0 (2026-12-08)
 
