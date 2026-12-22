@@ -387,7 +387,11 @@ const LANGUAGE_ORDER = [
   "swift",
 ];
 
-// Selectors left out of Orca's theme, for the room they take. `import.meta`
+// Languages the build fails rather than cut
+const NEVER_CUT = ["java", "kotlin"];
+
+// Selectors left out of Orca's theme, for the room they take. The build counts
+// them under "dropped". `import.meta`
 // and `new.target` keep the color of a property, which is what Armada for
 // Orca has always given them; their six scopes would otherwise push C++ and
 // INI out of the file.
@@ -436,7 +440,7 @@ function groupRules(styles) {
  * Cuts a VS Code `tokenColors` list down to what Orca reads and what fits.
  *
  *  1. Selectors with a parent scope (`a b`) are dropped: Orca does not read
- *     them.
+ *     them. So are those SKIPPED_SELECTORS matches.
  *  2. Each selector keeps the style VS Code would resolve for it, the later
  *     rule winning per property.
  *  3. A selector that resolves to the same style without its own rule is
@@ -454,12 +458,20 @@ export function compactTokenColors(
   editorForeground,
   fits,
 ) {
-  const report = { parentScope: 0, redundant: 0, lowContrast: [], cut: [] };
+  const report = {
+    parentScope: 0,
+    skipped: 0,
+    redundant: 0,
+    lowContrast: [],
+    cut: [],
+    cutLanguages: [],
+  };
   const styles = new Map();
   for (const rule of tokenColors) {
     const scopes = [rule.scope ?? []].flat().flatMap((s) => s.split(","));
     for (const selector of scopes.map((s) => s.trim()).filter(Boolean)) {
       if (SKIPPED_SELECTORS.test(selector)) {
+        report.skipped += 1;
         continue;
       }
       if (/\s/.test(selector)) {
@@ -593,6 +605,7 @@ export function compactTokenColors(
       }
     } else {
       report.cut.push(`${name} (${tier.length})`);
+      report.cutLanguages.push(name);
     }
   }
   return { rules: groupRules(kept), kept: kept.size, report };
@@ -685,6 +698,12 @@ async function build({ id, file, source, appTokens, tokenColors }) {
     (candidate) =>
       Buffer.byteLength(serialize(candidate)) + 1 <= THEME_FILE_MAX_BYTES,
   );
+  const mustKeep = report.cutLanguages.filter((name) => NEVER_CUT.includes(name));
+  if (mustKeep.length > 0) {
+    throw new Error(
+      `${theme.displayName}: ${mustKeep.join(" and ")} would be cut to fit the theme file`,
+    );
+  }
 
   const terminal = {};
   for (const [slot, keys] of Object.entries(TERMINAL)) {
@@ -702,7 +721,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
     `  ${kept} code scopes in ${rules.length} rules; theme file ${Buffer.byteLength(themeFile) + 1} of ${THEME_FILE_MAX_BYTES} bytes`,
   );
   console.log(
-    `  dropped: ${report.parentScope} selectors with a parent scope, ${report.redundant} that repeat their parent's style`,
+    `  dropped: ${report.parentScope} selectors with a parent scope, ${report.skipped} skipped, ${report.redundant} that repeat their parent's style`,
   );
   if (report.cut.length > 0) {
     console.log(`  cut to fit: ${report.cut.join(", ")}`);

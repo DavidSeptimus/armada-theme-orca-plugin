@@ -8,17 +8,19 @@
   own color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border
   is, so on the rest of the app it stays about as quiet as before.
 - Both themes carry Tachi Code's newer code colors. Outside Markdown code blocks, only
-  languages a syntax plugin highlights read them. In Armada, Python's `self` and `cls` are
-  coral, a function's name where it is defined is white, and built-in types are cyan; in
-  JavaScript, TypeScript and Python, parameters are no longer italic, and Go function names and
-  parameters are the text color. In both themes, Rust macros, lifetimes, `Option`, `Result` and
-  number types get their own colors, and so do Go imports. Armada Light colors a parent class
-  in TypeScript, JavaScript, Python and Java blue, and underlines a Go label.
+  languages a syntax plugin highlights read them. In both themes, Python's `self` and `cls` get
+  a color of their own (coral in Armada, plum in Armada Light), Rust macros, lifetimes,
+  `Option`, `Result` and number types get their own colors, and so do Go imports. In Armada, a
+  Python function's name where it is defined is white and built-in types are cyan; in
+  JavaScript, TypeScript and Python, parameters are no longer italic; Go function names and
+  parameters are the text color, and Go type names blue. Armada Light colors a parent class in
+  TypeScript, JavaScript, Python and Java blue, Go's `any` and `comparable` teal and a Go
+  property magenta, and underlines a Go label.
 - When a theme file is full, Java and Kotlin keep their colors before other languages do. To
   make room for the newer colors, Armada no longer carries its PHP, Ruby, Elixir, CoffeeScript
   and Edge code colors: a PHP code block in a Markdown file loses Armada's PHP colors, and a
-  Ruby or Elixir `#{ }` there is cyan, no longer the text color. Its INI color is back. Armada
-  Light no longer carries its XI colors, which only a syntax plugin reads.
+  Ruby or Elixir `#{ }` and symbol there are cyan, no longer the text color. Its INI color is
+  back. Armada Light no longer carries its XI colors, which only a syntax plugin reads.
 
 ## 1.4.0 (2026-12-08)
 

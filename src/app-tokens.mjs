@@ -38,7 +38,7 @@ export const appTokens = (colors) => ({
   "--popover": colors.neutral30,
   "--popover-foreground": colors.neutral140,
   // The outline of menus, popovers, dialogs and the command palette: Tachi
-  // Code's menu.border. --border is the menu's own color and is lost on it.
+  // Code's menu.border, opaque, a step above the popover.
   "--floating-border": colors.neutral40,
   // The lines between groups in a menu: Tachi Code's menu.separatorBackground
   "--menu-separator": colors.neutral50,
