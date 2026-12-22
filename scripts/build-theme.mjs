@@ -351,8 +351,7 @@ const BUILT_IN_SCOPES = [
 ];
 
 // Languages whose own scopes are kept while the file has room, first to
-// last. Java and Kotlin come last: Armada colors them through semantic
-// tokens and parent-scope selectors, neither of which Orca reads.
+// last.
 const LANGUAGE_ORDER = [
   "markdown",
   "ts",
@@ -369,6 +368,10 @@ const LANGUAGE_ORDER = [
   "python",
   "rust",
   "go",
+  // Orca shows Java and Kotlin in a Markdown file's code blocks. Here, a
+  // fuller file cuts the languages below them first.
+  "java",
+  "kotlin",
   "shell",
   "diff",
   "sql",
@@ -379,12 +382,16 @@ const LANGUAGE_ORDER = [
   "ruby",
   "php",
   // A handful of scopes each, which Orca shows in a Markdown file's code
-  // blocks. Unnamed, they would come after Java and Kotlin, which it doesn't.
+  // blocks. Unnamed, they would come after languages it doesn't.
   "elixir",
   "swift",
-  "java",
-  "kotlin",
 ];
+
+// Selectors left out of Orca's theme, for the room they take. `import.meta`
+// and `new.target` keep the color of a property, which is what Armada for
+// Orca has always given them; their six scopes would otherwise push C++ and
+// INI out of the file.
+const SKIPPED_SELECTORS = /^support\.variable\.property\.(importmeta|target)\./;
 
 const isWithin = (scope, selector) =>
   scope === selector || scope.startsWith(`${selector}.`);
@@ -452,6 +459,9 @@ export function compactTokenColors(
   for (const rule of tokenColors) {
     const scopes = [rule.scope ?? []].flat().flatMap((s) => s.split(","));
     for (const selector of scopes.map((s) => s.trim()).filter(Boolean)) {
+      if (SKIPPED_SELECTORS.test(selector)) {
+        continue;
+      }
       if (/\s/.test(selector)) {
         report.parentScope += 1;
         continue;
