@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Armada: lines Orca draws in the border color inside menus, popovers and dialogs are visible,
+  among them the terminal find bar's outline, the line under Quick Open's search field, dialog
+  dividers and the agent cards in the Getting started dialog. They were the popover's own
+  color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border is, so
+  on the rest of the app it stays about as quiet as before.
 - The code colors are rebuilt in layers. A base of Armada's color for each kind of token
   (comments, strings, keywords, functions, types, properties, tags, headings and so on) covers
   every language. On top of it come the colors Armada gives Java, Kotlin, TypeScript, TSX,
