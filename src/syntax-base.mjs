@@ -142,7 +142,9 @@ export const baseScopes = [
   { scope: "markup.strikethrough" },
   { scope: "markup.underline.link" },
   { scope: "markup.inline.raw", as: "markup.inline.raw.markdown" },
-  { scope: "markup.quote", as: "markup.quote.markdown" },
+  // Not markup.quote: Orca's Markdown gives it to every mark of Markdown's
+  // own, a quote's `>` and a table's pipes alike, where Tachi Code's quote
+  // color would paint the pipes
   { scope: "meta.separator", as: "meta.separator.markdown" },
   // Not markup.inserted and markup.deleted: Tachi Code's diff colors leave
   // both the text color in Armada Light, for a view that paints each line's

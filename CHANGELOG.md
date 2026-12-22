@@ -8,9 +8,9 @@
   JavaScript, JSX, Go, Python, Rust, Markdown, JSON, YAML, shell, CSS, HTML, SCSS, TOML, PHP,
   Ruby, C++, C, Less and XML. Before, the theme file kept Tachi Code's rules in the order they
   came until it was full.
-- In a Markdown file, inline code is pink in Armada and green in Armada Light, and a quote takes
-  Armada's colors, no longer Orca's own. So does a component in a JSX or TSX code block: orange
-  in Armada, brown in Armada Light.
+- In a Markdown file's source, inline code is pink in Armada and green in Armada Light, no longer
+  Orca's own orange and red. A component in a JSX or TSX code block there is orange in Armada
+  and brown in Armada Light.
 - Armada: in the editor, a TypeScript, TSX or JavaScript parameter is no longer italic.
 - Code that a syntax plugin's grammar marks as invalid is the text color in both themes, no
   longer Orca's red.
