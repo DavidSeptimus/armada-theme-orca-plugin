@@ -60,8 +60,8 @@ export const appTokens = (colors) => ({
   "--accent-foreground": colors.neutral140,
   // Translucent, as Orca's own dark border is: about neutral30 on the shell, so
   // it stays as quiet as the sidebar edges, and about neutral50 on a popover,
-  // whose color neutral30 matches. Orca draws lines inside popovers and
-  // dialogs (the find bar, Quick Open, dialog dividers) with --border.
+  // which is itself neutral30. Orca draws lines inside popovers and dialogs
+  // (the find bar, Quick Open, dialog dividers) with --border.
   "--border": colors.lightTint12,
   "--input": colors.neutral40,
   "--ring": colors.blue90,
