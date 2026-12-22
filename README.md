@@ -64,8 +64,7 @@ editor's own tokens. Orca reads less than VS Code does, and caps a theme file at
 16 KiB, so the build cuts the list down:
 
 1. Selectors with a parent scope (`meta.class.body.java variable.other`) are dropped. Orca does
-   not read them, nor semantic token colors. So are the selectors `SKIPPED_SELECTORS` names, for
-   the room they take.
+   not read them, nor semantic token colors.
 2. A selector that only repeats the style of its parent scope is dropped.
 3. A color under 3:1 on the editor, which Orca would replace with its own, is moved toward the
    editor text until it passes.
@@ -77,10 +76,9 @@ editor's own tokens. Orca reads less than VS Code does, and caps a theme file at
    - each language in `LANGUAGE_ORDER` in `scripts/build-theme.mjs`, whole or not at all;
    - the rest.
 
-The build prints what it dropped, lifted and cut, and fails if Java or Kotlin would be cut.
-Scopes that belong to one language are read by a Markdown file's code blocks, which Orca
-highlights with TextMate scopes, and by a syntax plugin that hands Orca raw TextMate scopes. A
-language that is cut loses nothing in Orca's built-in highlighting of its own files.
+The build prints what it dropped, lifted and cut. Scopes that belong to one language are read
+only by a syntax plugin that hands Orca raw TextMate scopes, so a language that is cut loses
+nothing in Orca's built-in highlighting.
 
 ### Terminal colors
 

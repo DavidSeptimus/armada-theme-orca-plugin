@@ -2,25 +2,11 @@
 
 ## Unreleased
 
-- Armada: the lines Orca draws inside menus, popovers and dialogs in the border color show
-  again, such as the terminal find bar's outline, the line under Quick Open's search field,
-  dialog dividers and the agent cards in the Getting started dialog. They were the popover's
-  own color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border
-  is, so on the rest of the app it stays about as quiet as before.
-- Both themes carry Tachi Code's newer code colors. Outside Markdown code blocks, only
-  languages a syntax plugin highlights read them. In both themes, Python's `self` and `cls` get
-  a color of their own (coral in Armada, plum in Armada Light), Rust macros, lifetimes,
-  `Option`, `Result` and number types get their own colors, and so do Go imports. In Armada, a
-  Python function's name where it is defined is white and built-in types are cyan; in
-  JavaScript, TypeScript and Python, parameters are no longer italic; Go function names and
-  parameters are the text color, and Go type names blue. Armada Light colors a parent class in
-  TypeScript, JavaScript, Python and Java blue, Go's `any` and `comparable` teal and a Go
-  property magenta, and underlines a Go label.
-- When a theme file is full, Java and Kotlin keep their colors before other languages do. To
-  make room for the newer colors, Armada no longer carries its PHP, Ruby, Elixir, CoffeeScript
-  and Edge code colors: a PHP code block in a Markdown file loses Armada's PHP colors, and a
-  Ruby or Elixir `#{ }` and symbol there are cyan, no longer the text color. Its INI color is
-  back. Armada Light no longer carries its XI colors, which only a syntax plugin reads.
+- Armada: lines Orca draws in the border color inside menus, popovers and dialogs are visible,
+  among them the terminal find bar's outline, the line under Quick Open's search field, dialog
+  dividers and the agent cards in the Getting started dialog. They were the popover's own
+  color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border is, so
+  on the rest of the app it stays about as quiet as before.
 
 ## 1.4.0 (2026-12-08)
 
