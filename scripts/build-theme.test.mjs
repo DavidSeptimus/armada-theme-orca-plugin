@@ -1,122 +1,197 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compactTokenColors } from "./build-theme.mjs";
+import { composeTokenColors } from "./build-theme.mjs";
+import { baseScopes } from "../src/syntax-base.mjs";
+import { languages } from "../src/syntax-languages.mjs";
 
-const rule = (scope, foreground) => ({ scope, settings: { foreground } });
+const rule = (scope, foreground, fontStyle) => ({
+  scope,
+  settings: { foreground, ...(fontStyle !== undefined ? { fontStyle } : {}) },
+});
 
-const keptScopes = (tokenColors, fits) =>
-  compactTokenColors(tokenColors, new Set(), "#1e1e1e", "#e0e1e4", fits)
-    .rules.flatMap((r) => r.scope)
-    .sort();
+const THEME = [
+  rule("comment", "#909194"),
+  rule("keyword", "#82d2ce"),
+  rule("entity.name.type", "#87c3ff"),
+  rule("variable", "#e0e1e4"),
+  rule("variable.other.property", "#af9cff"),
+  // Go: the same blue as the base, and a field color of its own
+  rule("entity.name.type.go", "#87c3ff"),
+  rule("variable.other.property.go", "#ebc88d"),
+  // Rust: one rule
+  rule("entity.name.function.macro.rust", "#a8cc7c"),
+];
+const BASE = [
+  { scope: "comment" },
+  { scope: "keyword" },
+  { scope: "entity.name.type" },
+  { scope: "variable" },
+  { scope: "variable.other.property" },
+];
+const GO = { id: "go", priority: 1, suffixes: ["go"] };
+const RUST = { id: "rust", priority: 2, suffixes: ["rust"] };
 
-test("a `.begin`/`.end` scope that names no language is kept with the shared scopes", () => {
-  const delimiters = [
-    "punctuation.section.embedded.begin",
-    "punctuation.section.embedded.end",
-    "punctuation.definition.string.begin",
-    "punctuation.definition.string.end",
-    "keyword.other.template.begin",
-    "keyword.other.template.end",
-  ];
-  // Clojure is not in LANGUAGE_ORDER, so its tier comes after every listed one
-  const clojure = [
-    "entity.global.clojure",
-    "meta.symbol.clojure",
-    "constant.keyword.clojure",
-  ];
+const compose = (options) =>
+  composeTokenColors({
+    tokenColors: THEME,
+    orcaScopes: new Set(),
+    base: BASE,
+    languages: [GO, RUST],
+    editorBackground: "#18191b",
+    editorForeground: "#e0e1e4",
+    size: (rules) => JSON.stringify(rules).length,
+    maxBytes: Infinity,
+    ...options,
+  });
+
+const scopes = (rules) => rules.flatMap((r) => r.scope).sort();
+const styleOf = (rules, scope) => rules.find((r) => r.scope.includes(scope))?.settings;
+
+test("the build fails, rather than drop a language, when the file is over the limit", () => {
+  const { report } = compose();
+  const total = report.layers.at(-1).total;
+  assert.doesNotThrow(() => compose({ maxBytes: total }));
+  assert.throws(
+    () => compose({ maxBytes: total - 1 }),
+    (error) => {
+      assert.match(error.message, new RegExp(`need ${total} of ${total - 1} bytes`));
+      // Every layer is named with what it costs, the last language too
+      for (const name of ["Orca", "base", "go", "rust"]) {
+        assert.match(error.message, new RegExp(`\\n  ${name} \\+\\d+`));
+      }
+      return true;
+    },
+  );
+});
+
+test("each layer's bytes are what it adds to the file", () => {
+  const { rules, report } = compose();
+  const empty = JSON.stringify([]).length;
+  const sum = report.layers.reduce((bytes, layer) => bytes + layer.bytes, empty);
+  assert.equal(sum, JSON.stringify(rules).length);
+  assert.equal(report.layers.at(-1).total, JSON.stringify(rules).length);
+});
+
+test("an overlay holds only what differs from the base", () => {
+  const { rules, report } = compose();
+  // Go's type color is the base's, so only its field color is kept
+  assert.ok(!scopes(rules).includes("entity.name.type.go"));
+  assert.deepEqual(styleOf(rules, "variable.other.property.go"), { foreground: "#ebc88d" });
+  assert.deepEqual(
+    report.layers.map(({ name, selectors }) => [name, selectors]),
+    [
+      ["Orca", 0],
+      ["base", 5],
+      ["go", 1],
+      ["rust", 1],
+    ],
+  );
+});
+
+test("no overlay selector of the real lists repeats what the base gives it", () => {
+  // A theme where every language rule repeats the base: no overlay keeps any
   const tokenColors = [
     rule("comment", "#909194"),
-    rule("string", "#a8cc7c"),
-    rule("punctuation", "#e0e1e4"),
-    rule(delimiters, "#82d2ce"),
-    // `begin` and `end` sit inside a PHP scope, before its language
-    rule(
-      [
-        "punctuation.definition.parameters.begin.bracket.round.php",
-        "punctuation.definition.parameters.end.bracket.round.php",
-      ],
-      "#e09b70",
-    ),
-    rule(clojure, "#af9cff"),
+    rule("string", "#e394dc"),
+    rule("keyword", "#82d2ce"),
+    ...languages.map(({ suffixes }) => rule(`string.quoted.${suffixes[0]}`, "#e394dc")),
+    ...languages.map(({ suffixes }) => rule(`keyword.control.${suffixes[0]}`, "#82d2ce")),
   ];
-  // Room for every scope but Clojure's
-  const all = keptScopes(tokenColors, () => true);
-  const budget = all.length - clojure.length;
-  const kept = keptScopes(
+  const { report } = composeTokenColors({
     tokenColors,
-    (rules) => rules.flatMap((r) => r.scope).length <= budget,
-  );
-
-  for (const scope of delimiters) {
-    assert.ok(kept.includes(scope), `${scope} is kept`);
+    orcaScopes: new Set(),
+    base: baseScopes.filter(({ scope }) => ["comment", "string", "keyword"].includes(scope)),
+    languages,
+    editorBackground: "#18191b",
+    editorForeground: "#e0e1e4",
+    size: (rules) => JSON.stringify(rules).length,
+    maxBytes: Infinity,
+  });
+  for (const layer of report.layers.slice(2)) {
+    assert.equal(layer.selectors, 0, `${layer.name} repeats the base`);
+    assert.equal(layer.bytes, 0, `${layer.name} costs bytes`);
   }
-  // Clojure is still a language: its tier, and only it, is cut
-  assert.deepEqual(
-    kept,
-    all.filter((scope) => !clojure.includes(scope)),
+});
+
+test("a language rule the base would resolve differently is kept, with its whole style", () => {
+  const { rules } = compose({
+    tokenColors: [...THEME, rule("variable.parameter", "#e0e1e4", "italic"), rule("variable.parameter.go", undefined, "")],
+    base: [...BASE, { scope: "variable.parameter" }],
+  });
+  // The explicit "" undoes the base's italic, as Orca reads it
+  assert.deepEqual(styleOf(rules, "variable.parameter.go"), {
+    foreground: "#e0e1e4",
+    fontStyle: "",
+  });
+});
+
+test("a base scope can take its style from the scope its `as` names", () => {
+  const { rules } = compose({
+    tokenColors: [...THEME, rule("markup.inline.raw.markdown", "#e394dc")],
+    base: [...BASE, { scope: "markup.inline.raw", as: "markup.inline.raw.markdown" }],
+  });
+  assert.deepEqual(styleOf(rules, "markup.inline.raw"), { foreground: "#e394dc" });
+});
+
+test("a base scope the theme doesn't style fails the build", () => {
+  assert.throws(
+    () => compose({ base: [...BASE, { scope: "markup.quote" }] }),
+    /The base scope markup.quote has no style in the theme/,
   );
 });
 
-test("a word seen before another segment only in a redundant selector is still no language", () => {
-  const properties = [
-    "support.variable.property",
-    "variable.other.property",
-    "variable.object.property",
-  ];
-  const clojure = [
-    "entity.global.clojure",
-    "meta.symbol.clojure",
-    "constant.keyword.clojure",
-  ];
-  const tokenColors = [
-    rule("comment", "#909194"),
-    rule("variable", "#e0e1e4"),
-    rule(properties, "#af9cff"),
-    // The one place `property` comes before another segment. Its color is
-    // its parent's, so the build drops it as redundant.
-    rule("support.variable.property.process", "#af9cff"),
-    rule(clojure, "#ebc88d"),
-  ];
-  const all = keptScopes(tokenColors, () => true);
-  assert.ok(!all.includes("support.variable.property.process"), "the inner selector is dropped");
-  const budget = all.length - clojure.length;
-  const kept = keptScopes(
-    tokenColors,
-    (rules) => rules.flatMap((r) => r.scope).length <= budget,
-  );
-
-  assert.deepEqual(
-    kept,
-    all.filter((scope) => !clojure.includes(scope)),
+test("a scope Orca reads that the base leaves out fails the build", () => {
+  assert.throws(
+    () => compose({ base: BASE.filter(({ scope }) => scope !== "keyword") }),
+    /Orca reads keyword, /,
   );
 });
 
-test("a language with fewer than three selectors ranks below the listed languages", () => {
-  const kotlin = [
-    "entity.name.function.kotlin",
-    "meta.annotation.kotlin",
-    "variable.language.this.kotlin",
-  ];
-  // Haskell ends only two selectors, too few to be found by count: only its
-  // name in src/grammar-names.mjs marks them as Haskell's
-  const haskell = ["storage.type.haskell", "variable.other.generic-type.haskell"];
+test("`within` restates a rule with a parent scope as the scope alone", () => {
   const tokenColors = [
-    rule("comment", "#909194"),
+    ...THEME,
     rule("punctuation", "#e0e1e4"),
-    rule("punctuation.section.embedded", "#82d2ce"),
-    rule(kotlin, "#a8cc7c"),
-    rule(haskell, "#e09b70"),
+    rule("support.type.property-name.json", "#af9cff"),
+    rule("support.type.property-name.json punctuation", "#af9cff"),
   ];
-  // Room for every scope but Haskell's
-  const all = keptScopes(tokenColors, () => true);
-  const budget = all.length - haskell.length;
-  const kept = keptScopes(
+  const json = {
+    id: "json",
+    priority: 3,
+    suffixes: ["json"],
+    within: [
+      {
+        scope: "punctuation.support.type.property-name.begin.json",
+        parent: "support.type.property-name.json",
+      },
+    ],
+  };
+  const { rules } = compose({
     tokenColors,
-    (rules) => rules.flatMap((r) => r.scope).length <= budget,
-  );
+    base: [...BASE, { scope: "punctuation" }],
+    languages: [GO, RUST, json],
+  });
+  assert.deepEqual(styleOf(rules, "punctuation.support.type.property-name.begin.json"), {
+    foreground: "#af9cff",
+  });
+});
 
+test("a color under 3:1 on the editor moves toward the editor text", () => {
+  const { rules, report } = compose({
+    tokenColors: [...THEME, rule("punctuation.definition.tag", "#555558")],
+    base: [...BASE, { scope: "punctuation.definition.tag" }],
+  });
+  assert.deepEqual(styleOf(rules, "punctuation.definition.tag"), { foreground: "#666669" });
+  assert.deepEqual(report.lowContrast, ["punctuation.definition.tag #555558 -> #666669"]);
+});
+
+test("the languages are listed in order of priority, each once", () => {
   assert.deepEqual(
-    kept,
-    all.filter((scope) => !haskell.includes(scope)),
+    languages.map(({ priority }) => priority),
+    languages.map((_, index) => index + 1),
   );
+  const suffixes = languages.flatMap(({ suffixes }) => suffixes);
+  assert.equal(new Set(suffixes).size, suffixes.length);
+  for (const required of ["java", "kotlin"]) {
+    assert.ok(suffixes.includes(required), `${required} is listed`);
+  }
 });
