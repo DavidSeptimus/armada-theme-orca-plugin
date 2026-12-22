@@ -5,8 +5,8 @@
 // differently from what the base already gives it.
 //
 // Orca reads no rule with a parent scope (`a b`). `within` restates one of
-// Tachi Code's as the scope alone, where the scope only ever appears inside
-// that parent: JSON's key quotes take the key's color.
+// Tachi Code's as the scope alone, where the scope appears inside that parent
+// all but always: JSON's key quotes take the key's color.
 //
 // Orca caps a theme file at 16 KiB. The build fails rather than drop a
 // language that does not fit, and prints what each language costs, so a
@@ -135,6 +135,8 @@ export const languages = [
     name: "CSS",
     priority: 14,
     suffixes: ["css"],
+    // A property's colon. A media query's `(…: light)` has the same scope
+    // outside a property list, and takes the property's color with it.
     within: [
       {
         scope: "punctuation.separator.key-value.css",

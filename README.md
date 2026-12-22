@@ -74,7 +74,7 @@ in Tachi Code, so a color changed there reaches Orca on the next build:
 Orca reads less than VS Code does:
 
 - Selectors with a parent scope (`meta.class.body.java variable.other`) are dropped, as Orca
-  does not read them, nor semantic token colors. Where a scope only ever appears inside one
+  does not read them, nor semantic token colors. Where a scope all but always appears inside one
   parent, a language's `within` restates the rule as the scope alone (JSON's key quotes).
 - A selector that only repeats what a parent selector gives it is dropped.
 - A color under 3:1 on the editor, which Orca would replace with its own, is moved toward the
