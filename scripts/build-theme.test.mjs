@@ -195,3 +195,27 @@ test("the languages are listed in order of priority, each once", () => {
     assert.ok(suffixes.includes(required), `${required} is listed`);
   }
 });
+
+test("the shipped theme files carry no selector a parent already styles the same way", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const file of ["themes/armada.json", "themes/armada-light.json"]) {
+    const { tokenColors } = JSON.parse(
+      await readFile(new URL(`../${file}`, import.meta.url), "utf8"),
+    );
+    const styles = new Map(
+      tokenColors.flatMap(({ scope, settings }) => scope.map((selector) => [selector, settings])),
+    );
+    assert.equal(styles.size, tokenColors.flatMap((r) => r.scope).length, `${file} names a selector twice`);
+    for (const [selector, own] of styles) {
+      const parts = selector.split(".");
+      const inherited = {};
+      for (let length = 1; length < parts.length; length += 1) {
+        Object.assign(inherited, styles.get(parts.slice(0, length).join(".")));
+      }
+      assert.ok(
+        inherited.foreground !== own.foreground || inherited.fontStyle !== own.fontStyle,
+        `${file}: ${selector} repeats what a parent gives it`,
+      );
+    }
+  }
+});

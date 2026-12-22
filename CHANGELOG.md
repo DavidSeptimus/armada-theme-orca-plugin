@@ -19,8 +19,9 @@
   parameters; Go's type references, parameters and built-ins, and in Armada Light its struct
   fields; Rust's paths, lifetimes, macros, constants, `Some`, `Ok` and `Err`.
 - The themes no longer carry their few colors for Groovy, HLSL, Elixir, C#, Swift, Clojure,
-  HCL, Haskell, Makefile, Elm, MDX, CoffeeScript, Edge, Sass, INI and diff files. Only Orca
-  before 1.4.307 read them, in Markdown code blocks.
+  HCL, Haskell, Makefile, Elm, MDX, CoffeeScript, Edge, Sass, INI, Mermaid, diff and log files,
+  nor Armada's cyan for a Markdown heading underlined with `===`. Only Orca before 1.4.307 read
+  them, in Markdown code blocks.
 
 ## 1.4.0 (2026-12-08)
 

@@ -311,7 +311,8 @@ function checkedTokens(name, appTokens) {
 
 // ----------------------------------------------------------- code colors --
 
-// The scopes Orca's own highlighting reads, from Orca 1.4.319
+// The scopes Orca's own highlighting reads, from Orca 1.4.319 and, for the
+// few it no longer reads, the Orca versions before it that the manifest allows
 // (plugin-monaco-token-rules.ts and markdown-monaco-theme-rules.ts in
 // stablyai/orca). Monaco's languages, and syntax plugins, whose TextMate
 // scopes Orca folds onto Monaco's names, read the first list. Markdown files
@@ -350,6 +351,11 @@ export const ORCA_SCOPES = [
   "markup.bold",
   "markup.quote",
   "meta.separator",
+  // Orca before 1.4.307: Monaco's Markdown, and the Markdown scopes the
+  // theme could style there
+  "support.variable",
+  "entity.name.section.markdown",
+  "punctuation.definition.heading.markdown",
   // PIERRE_TOKEN_TO_SCOPE, those not above
   "markup.bold.italic",
   "markup.strikethrough",
@@ -648,6 +654,23 @@ export function composeTokenColors({
   }
   unlisted.sort((a, b) => b.bytes - a.bytes);
 
+  // The theme's selectors no layer carries and whose style the file doesn't
+  // give them otherwise, by last segment: what the curation leaves out
+  const uncarried = new Map();
+  for (const [selector] of styles) {
+    if (seen.has(selector)) {
+      continue;
+    }
+    const own = resolveStyle(styles, selector);
+    if (own.foreground !== undefined) {
+      own.foreground = lift(own.foreground).color;
+    }
+    if (!sameStyle(resolveStyle(kept, selector), own)) {
+      const last = selector.split(".").at(-1);
+      uncarried.set(last, (uncarried.get(last) ?? 0) + 1);
+    }
+  }
+
   // Orca's own highlighting must see every scope it reads as the theme
   // styles it, which only the base and the Orca layer can give it
   const intended = new Map(styles);
@@ -679,6 +702,9 @@ export function composeTokenColors({
         .map(([, line]) => line),
       layers: report,
       unlisted,
+      uncarried: [...uncarried]
+        .sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
+        .map(([last, count]) => `${last} ${count}`),
     },
   };
   if (bytes > maxBytes) {
@@ -774,7 +800,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   const { rules, kept, report } = composeTokenColors({
     // The Orca-only rules last, so they win over the theme's own
     tokenColors: [...theme.tokenColors, ...orcaTokenColors],
-    orcaScopes: new Set(orcaTokenColors.flatMap((rule) => rule.scope)),
+    orcaScopes: new Set(selectorStyles(orcaTokenColors).styles.keys()),
     base: baseScopes,
     languages: [...languages].sort((a, b) => a.priority - b.priority),
     editorBackground: tokens["--editor-surface"],
@@ -807,6 +833,11 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   console.log(
     `  left out: ${report.parentScope} selectors with a parent scope, ${report.redundant.length} that repeat what a parent gives`,
   );
+  if (report.uncarried.length > 0) {
+    console.log(
+      `  selectors no layer carries, by last segment: ${report.uncarried.join(", ")}`,
+    );
+  }
   if (report.unlisted.length > 0) {
     console.log(
       `  languages not listed, bytes each would add: ${report.unlisted

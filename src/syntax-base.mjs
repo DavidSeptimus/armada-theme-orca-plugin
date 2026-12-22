@@ -155,9 +155,12 @@ export const baseScopes = [
   { scope: "invalid", as: "invalid.illegal" },
 
   // Scopes with a language in them that Orca's Markdown reads whatever the
-  // language: a link's text and a list's marker in a Markdown file, and a
-  // selector in any style sheet's code block
+  // language: a link's text, a list's marker and a heading in a Markdown file,
+  // and a selector in any style sheet's code block
   { scope: "string.other.link.title.markdown" },
+  // A heading's text and its `#`, which Orca before 1.4.307 read
+  { scope: "entity.name.section.markdown" },
+  { scope: "punctuation.definition.heading.markdown" },
   { scope: "punctuation.definition.list.begin.markdown" },
   { scope: "entity.other.attribute-name.class.css" },
   { scope: "entity.other.attribute-name.id.css" },
