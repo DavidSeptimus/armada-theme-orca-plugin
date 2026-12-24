@@ -7,6 +7,8 @@
   dividers and the agent cards in the Getting started dialog. They were the popover's own
   color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border is, so
   on the rest of the app it stays about as quiet as before.
+- Inline code in the chat has a stronger fill, 8% in Armada (`#E0E1E414`) and 7% in Armada Light
+  (`#18191B12`), up from 5%. Orca 1.4.322 took the outline off it, so the fill alone marks it.
 
 ## 1.4.0 (2026-12-08)
 

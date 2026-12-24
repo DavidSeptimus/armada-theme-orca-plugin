@@ -137,7 +137,7 @@ export const appTokens = (colors) => ({
   "--chat-user-message": colors.lightTint5,
   "--chat-bold-foreground": colors.white,
   "--chat-muted-foreground": colors.neutral120,
-  "--chat-inline-code": colors.lightTint5,
+  "--chat-inline-code": colors.lightTint8,
   "--chat-inline-code-foreground": colors.neutral140,
   "--chat-code-block": colors.neutral20,
   // The blue110 of Tachi Code's links. It is 4.5:1 on the inline code tint
