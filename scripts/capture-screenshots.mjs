@@ -103,6 +103,29 @@ async function shootFile(page, name, file) {
   await shoot(page, name);
 }
 
+// Orca may scroll a diff to a change, some time after it opens. Both themes' pictures start at the
+// first line, so this scrolls up until the diff has stayed there for a second.
+async function scrollDiffToTop(page) {
+  const atTop = `(() => {
+    const editor = document.querySelector(".monaco-diff-editor .editor.modified");
+    const top = editor?.getBoundingClientRect().top;
+    return [...(editor?.querySelectorAll(".line-numbers") ?? [])].some(
+      (line) => line.innerText.trim() === "1" && line.getBoundingClientRect().top >= top,
+    );
+  })()`;
+  await page.waitFor(`!!document.querySelector(".monaco-diff-editor .editor.modified .line-numbers")`, "the diff editor");
+  for (let checks = 0, stayed = 0; stayed < 4; checks++) {
+    if (checks === 40) throw new Error("The diff does not stay at its first line");
+    if (await page.evaluate(atTop)) {
+      stayed++;
+    } else {
+      stayed = 0;
+      await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: width / 2, y: height / 2, deltaX: 0, deltaY: -2000 });
+    }
+    await page.sleep(250);
+  }
+}
+
 // What the terminal shows: git output, then the 16 terminal colors as text and as backgrounds.
 // The same test the pictures of Orca's own themes use.
 const terminalDemo = `
@@ -255,6 +278,7 @@ async function capture(variant) {
 
     orca("file", "diff", "src/schedule.ts", "--worktree", worktree, "--focus");
     await page.sleep(1500);
+    await scrollDiffToTop(page);
     await shoot(page, "diff");
 
     await writeFile(join(workDir, "terminal-demo.sh"), terminalDemo);
