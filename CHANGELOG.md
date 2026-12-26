@@ -13,7 +13,8 @@
   Quiet fills on them were the same color and now show, among them keyboard focus on the
   sidebar menu's switches, the recommended answer to an agent's question, and chips. Muted text
   on them is easier to read. Over the editor, a menu's outline and shadow set it apart, and the
-  editor's find widget is harder to pick out.
+  editor's find widget is harder to pick out. Toasts, which Orca mixes from the same color, are
+  darker too.
 
 ## 1.4.0 (2026-12-08)
 
