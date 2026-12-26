@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-12-26)
 
 - Armada: lines Orca draws in the border color inside menus, popovers and dialogs are visible,
   among them the terminal find bar's outline, the line under Quick Open's search field, dialog
