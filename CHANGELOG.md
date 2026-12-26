@@ -9,6 +9,11 @@
   on the rest of the app it stays about as quiet as before.
 - Inline code in the chat has a stronger fill, 8% in Armada (`#E0E1E414`) and 7% in Armada Light
   (`#18191B12`), up from 5%. Orca 1.4.322 took the outline off it, so the fill alone marks it.
+- Armada: menus, popovers and dialogs are darker (`#18191B`, from `#252629`), the editor's color.
+  Quiet fills on them were the same color and now show, among them keyboard focus on the
+  sidebar menu's switches, the recommended answer to an agent's question, and chips. Muted text
+  on them is easier to read. Over the editor, a menu's outline and shadow set it apart, and the
+  editor's find widget is harder to pick out.
 
 ## 1.4.0 (2026-12-08)
 
