@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0 (2026-12-26)
+
+- Armada: lines Orca draws in the border color inside menus, popovers and dialogs are visible,
+  among them the terminal find bar's outline, the line under Quick Open's search field, dialog
+  dividers and the agent cards in the Getting started dialog. They were the popover's own
+  color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border is, so
+  on the rest of the app it stays about as quiet as before.
+- Inline code in the chat has a stronger fill, 8% in Armada (`#E0E1E414`) and 7% in Armada Light
+  (`#18191B12`), up from 5%. Orca 1.4.322 took the outline off it, so the fill alone marks it.
+- Armada: menus, popovers and dialogs are darker (`#18191B`, from `#252629`), the editor's color.
+  Quiet fills on them were the same color and now show, among them keyboard focus on the
+  sidebar menu's switches, the recommended answer to an agent's question, and chips. Muted text
+  on them is easier to read. Over the editor, a menu's outline and shadow set it apart, and the
+  editor's find widget is harder to pick out. Toasts, which Orca mixes from the same color, are
+  darker too.
+
 ## 1.4.0 (2026-12-08)
 
 - From Orca 1.4.292 the active tab and the right sidebar's active tool are pills with no line
