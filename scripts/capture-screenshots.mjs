@@ -209,13 +209,20 @@ async function shootChat(page) {
   await tabMenu(page, tabNamed("zsh"), "Close");
   orca("agent", "launch", "--agent", "claude", "--surface", "chat", "--worktree", worktree, "--prompt", chatQuestion, "--focus");
   await page.waitFor(`document.body.innerText.includes("for the rest")`, "the reply in the chat");
-  // Orca asks for a GitHub star a moment after an agent has answered
   await page.sleep(4000);
+  await closePrompts(page, 10000);
+  await hideMachineName(page);
+  await shoot(page, "chat");
+}
+
+// Closes what Orca opens over the window once an agent has answered
+async function closePrompts(page, tipWait) {
+  // Orca asks for a GitHub star a moment after an agent has answered
   if (await page.evaluate(`!!(${elementWithText("Later")})`)) await page.clickOn(elementWithText("Later"), "Later");
   // Orca 1.4.299 also opens a tip on what the workspace cards show, over the chat, once an agent
   // has run. Closing it opens a hint beside the sidebar's options, which closes itself in 8 s.
-  // Neither opens at a set time, so each is waited for; an Orca without the tip costs the wait.
-  const tipOpened = await page.waitFor(`!!(${elementWithText("Got it")})`, "the cards tip", 10000).then(
+  // Neither opens at a set time, so each is waited for, the tip for `tipWait` ms; an Orca without it costs the wait.
+  const tipOpened = await page.waitFor(`!!(${elementWithText("Got it")})`, "the cards tip", tipWait).then(
     () => true,
     () => false,
   );
@@ -225,8 +232,6 @@ async function shootChat(page) {
     await page.waitFor(hint, "the cards hint", 5000).catch(() => {});
     await page.waitFor(`!(${hint})`, "the cards hint to close", 15000);
   }
-  await hideMachineName(page);
-  await shoot(page, "chat");
 }
 
 // Under the message box Orca names the machine the agent runs on
@@ -262,9 +267,10 @@ async function checkSecondOrca(page) {
   if (!runtimeId || window.runtimeId !== runtimeId) throw new Error("The CLI and the window are not the same Orca");
 }
 
+// Orca shows only these projects' names, so they need no path without a user name
+const projectsDir = join(workDir, "projects");
+
 async function addProjects() {
-  // Orca shows only their names, so they need no path without a user name
-  const projectsDir = join(workDir, "projects");
   await rm(projectsDir, { recursive: true, force: true });
   for (const { name, workspaces } of PROJECTS) {
     let path = projectDir;
@@ -356,9 +362,15 @@ async function shootBotChat(page) {
     await rpc(page, "bots.chats.open", { botId: open.botId, chatId, focus: true });
     await page.sleep(1500);
   }
+  // The last reply, so a message the stand-in did not know is not in the picture unnoticed
+  await page.waitFor(`document.body.innerText.includes("found no clash")`, "the bot's last reply");
+  // The first agent answered long ago by now, so a prompt that is coming is there already
+  await closePrompts(page, 1000);
 
   // Room for every bot above the projects
-  const divider = await page.centerOf(`document.querySelector("[aria-label='Resize bots and projects']")`);
+  const dividerElement = `document.querySelector("[aria-label='Resize bots and projects']")`;
+  await page.waitFor(`!!(${dividerElement})`, "the divider under the bots");
+  const divider = await page.centerOf(dividerElement);
   await page.drag(divider, { x: divider.x, y: botsEnd });
   for (const name of ["Planned", "Closed"]) await page.clickOn(homeSection(name), name);
   await page.sleep(1000);
@@ -438,6 +450,7 @@ async function capture(variant) {
     // For working on this script: leaves the second Orca up to poke at over the debugging port
     if (process.env.CAPTURE_KEEP) process.exit(process.exitCode ?? 0);
     await second.tearDown();
+    await rm(projectsDir, { recursive: true, force: true });
   }
 }
 

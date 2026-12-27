@@ -146,6 +146,7 @@ if (option("output-format") !== "stream-json") {
     if (first) start();
   }
 
+  let answered = Promise.resolve();
   let pending = "";
   process.stdin.on("data", (chunk) => {
     pending += chunk;
@@ -155,8 +156,8 @@ if (option("output-format") !== "stream-json") {
       if (!line) continue;
       const message = JSON.parse(line);
       if (message.type === "control_request") acknowledge(message);
-      else if (message.type === "user") answer(message);
+      else if (message.type === "user") answered = answered.then(() => answer(message));
     }
   });
-  process.stdin.on("end", () => process.exit(0));
+  process.stdin.on("end", () => answered.then(() => process.exit(0)));
 }
