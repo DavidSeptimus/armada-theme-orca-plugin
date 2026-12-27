@@ -25,10 +25,12 @@ import {
   hiddenOrca,
   openSettings,
   pluginDir,
+  sleep,
   settingsPageOpen,
   THEMES,
   width,
 } from "./hidden-orca.mjs";
+import { timeline } from "./backdate.mjs";
 import { BOTS, CONVERSATION, PROJECTS } from "./sample-bots.mjs";
 
 const screenshotsDir = join(pluginDir, "screenshots");
@@ -42,7 +44,7 @@ const second = hiddenOrca({
   projectDirVariable: "CAPTURE_PROJECT_DIR",
   debugPort: Number(process.env.CAPTURE_DEBUG_PORT ?? 9333),
 });
-const { orca, orcaFromChat, gitIn, worktree, workDir, projectDir } = second;
+const { orca, orcaFromChat, gitIn, restart, worktree, workDir, projectDir } = second;
 
 const names = new Set(process.argv.slice(2));
 const botChatOnly = names.delete("bot-chat");
@@ -270,7 +272,7 @@ async function checkSecondOrca(page) {
 // Orca shows only these projects' names, so they need no path without a user name
 const projectsDir = join(workDir, "projects");
 
-async function addProjects() {
+async function addProjects(page, times) {
   await rm(projectsDir, { recursive: true, force: true });
   for (const { name, workspaces } of PROJECTS) {
     let path = projectDir;
@@ -281,13 +283,28 @@ async function addProjects() {
       gitIn(path, "commit", "-q", "--allow-empty", "-m", `Start ${name}`);
       orca("repo", "add", "--path", path);
     }
-    for (const { name: workspace, status, agent } of workspaces) {
+    for (const { name: workspace, status, agent, age } of workspaces) {
+      times.begin(age);
       const created = orca("worktree", "create", "--repo", `path:${path}`, "--name", workspace, "--no-parent");
       const selector = `path:${created.worktree.path}`;
       orca("worktree", "set", "--worktree", selector, "--workspace-status", status, "--read");
-      if (agent) orca("agent", "launch", "--agent", "claude", "--surface", "chat", "--worktree", selector, "--prompt", agent);
+      if (agent) {
+        orca("agent", "launch", "--agent", "claude", "--surface", "chat", "--worktree", selector, "--prompt", agent);
+        await waitForAgent(created.worktree.id);
+      }
+      // Orca's store of workspaces is checksummed, but its window may set when one was last active
+      const updates = { lastActivityAt: Date.now() - age, sortOrder: Date.now() - age };
+      await page.evaluate(`window.api.worktrees.updateMeta(${JSON.stringify({ worktreeId: created.worktree.id, updates })})`);
     }
   }
+}
+
+async function waitForAgent(worktreeId) {
+  for (const deadline = Date.now() + 20000; Date.now() < deadline; await sleep(300)) {
+    const agent = orca("agent", "list").agents.find((one) => one.worktreeId === worktreeId);
+    if (agent?.state === "done" && agent.lastAssistantMessage) return;
+  }
+  throw new Error(`The agent in ${worktreeId} did not answer`);
 }
 
 // Sends a message and waits for its answer
@@ -298,14 +315,18 @@ function say(sessionId, message) {
 
 // Adds a chat's items, then gives each its status. The questions come last, so the chat ends with
 // what it asks.
-function addItems(sessionId, items) {
+function addItems(sessionId, items, times) {
+  const oldest = Math.max(...items.map(({ age }) => age));
   const numbered = items.map((item) => {
+    // One whose status changes below was there before that
+    times.begin(item.status === "planned" || item.status === "in-progress" ? item.age : oldest);
     const status = item.status === "planned" ? "planned" : "in-progress";
     const { number } = orcaFromChat(sessionId, "bot", "item", "add", "--title", item.title, "--status", status).item;
     return { ...item, number };
   });
-  for (const { number, status, note, comment, ask, options } of numbered.sort((a, b) => !!a.ask - !!b.ask)) {
+  for (const { number, status, note, comment, ask, options, age } of numbered.sort((a, b) => !!a.ask - !!b.ask)) {
     if (status === "planned" || status === "in-progress") continue;
+    times.begin(age);
     const change = ["bot", "item", "set", String(number), "--status", status];
     if (note) change.push("--note", note);
     if (ask) change.push("--comment", comment, "--ask", ask, ...options.flatMap((option) => ["--option", option]));
@@ -315,7 +336,8 @@ function addItems(sessionId, items) {
 
 // Creates a bot with its automations, chats and items. Returns the bot's id and its chats', the
 // first chat last.
-async function addBot(page, { name, avatar, color, chats, items = [], automations = [] }) {
+async function addBot(page, { name, avatar, color, homeAge, chats, items = [], automations = [] }, times) {
+  times.begin(homeAge ?? chats.at(-1)[3]);
   // takingOver leaves out the first message Orca sends a new bot. Claude is the stand-in here, so
   // no bot runs a real agent.
   const created = await rpc(page, "bots.create", { name, agent: "claude", avatar, avatarColor: color, takingOver: true });
@@ -329,22 +351,52 @@ async function addBot(page, { name, avatar, color, chats, items = [], automation
 
   const chatIds = [];
   // Orca lists the newest chat first
-  for (const [title, message] of [...chats].reverse()) {
+  for (const [title, message, reply, age] of [...chats].reverse()) {
     // What there was before the newest chat counts as read
     await rpc(page, "bots.items.owner.opened", { botId });
+    const turns = message ? [[message, reply, age]] : CONVERSATION;
+    times.begin(turns[0][2]);
     const { sessionId } = (await rpc(page, "bots.session.start", { botId })).result;
     chatIds.push(sessionId);
-    for (const text of message ? [message] : CONVERSATION.map(([asked]) => asked)) say(sessionId, text);
+    for (const [asked, , turnAge] of turns) {
+      times.begin(turnAge);
+      say(sessionId, asked);
+    }
     orca("chat", "rename", "--session", sessionId, "--name", title);
-    addItems(sessionId, items.filter((item) => item.in === title));
+    const chatItems = items.filter((item) => item.in === title);
+    if (chatItems.length > 0) addItems(sessionId, chatItems, times);
+    if (homeAge && chatIds.length === chats.length - 1) {
+      times.begin(homeAge);
+      await lookAt(page, botId, chatIds);
+    }
   }
   return { botId, chatIds };
+}
+
+// Opens a chat and stays on it long enough for Orca to count it as read
+async function openChat(page, botId, chatId) {
+  await rpc(page, "bots.chats.open", { botId, chatId, focus: true });
+  await page.sleep(1500);
+}
+
+// Reads a bot's chats, which also makes its Home Chat: Orca does when the bot is first looked at.
+// Looks away again after, so what the bot does next is new when the picture is taken.
+async function lookAt(page, botId, chatIds) {
+  for (const chatId of chatIds) await openChat(page, botId, chatId);
+  for (const deadline = Date.now() + 20000; ; await sleep(300)) {
+    const { chats } = (await rpc(page, "bots.chats", { botId })).result;
+    if (chats.some(({ home }) => home)) break;
+    if (Date.now() > deadline) throw new Error("The bot's Home Chat did not open");
+  }
+  orca("worktree", "activate", "--worktree", worktree);
+  await page.sleep(1500);
 }
 
 // A section of the bot's Home tab, by its heading
 const homeSection = (name) =>
   `[...document.querySelectorAll("h3")].find((element) => element.textContent.trim() === ${JSON.stringify(name)})`;
 
+// Returns the window it ends with: Orca is restarted on the way
 async function shootBotChat(page) {
   await checkSecondOrca(page);
   // The home folder, which is hidden but counted under the projects
@@ -352,16 +404,17 @@ async function shootBotChat(page) {
     if (repo.path !== projectDir) await page.evaluate(`window.api.repos.removeForHost({ repoId: ${JSON.stringify(repo.id)}, hostId: "local" })`);
   }
   await page.evaluate(`window.api.ui.set({ hideDefaultBranchWorkspace: true, alwaysShowDefaultBranchWorkspace: false })`);
-  await addProjects();
+  const times = timeline();
+  await addProjects(page, times);
 
   // The newest bot is listed first
   let open;
-  for (const bot of [...BOTS].reverse()) open = await addBot(page, bot);
+  for (const bot of [...BOTS].reverse()) open = await addBot(page, bot, times);
+  page.close();
+  page = await restart((profileDir) => times.apply(profileDir));
+  await checkSecondOrca(page);
   // A chat that has not been looked at since its answer has a bell on its tab
-  for (const chatId of open.chatIds) {
-    await rpc(page, "bots.chats.open", { botId: open.botId, chatId, focus: true });
-    await page.sleep(1500);
-  }
+  for (const chatId of open.chatIds) await openChat(page, open.botId, chatId);
   // The last reply, so a message the stand-in did not know is not in the picture unnoticed
   await page.waitFor(`document.body.innerText.includes("found no clash")`, "the bot's last reply");
   // The first agent answered long ago by now, so a prompt that is coming is there already
@@ -376,6 +429,7 @@ async function shootBotChat(page) {
   await page.sleep(1000);
   await hideMachineName(page);
   await shoot(page, "bot-chat");
+  return page;
 }
 
 // Settings pages: cards, selects, steppers, switches and sliders. Two whose first screen shows no
@@ -437,7 +491,7 @@ async function capture(variant) {
 
     console.log(`Capturing to ${outDir}`);
     if (!botChatOnly) await shootSampleProject(page);
-    await shootBotChat(page);
+    page = await shootBotChat(page);
   } catch (error) {
     // CAPTURE_KEEP exits below, before the error would be printed
     if (process.env.CAPTURE_KEEP) {

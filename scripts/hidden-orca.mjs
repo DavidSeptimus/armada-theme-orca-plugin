@@ -184,7 +184,11 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     await stop();
     await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
     await mkdir(profileHome, { recursive: true });
+    return open();
+  }
 
+  // Starts Orca on the profile as it is
+  async function open() {
     const child = spawn(
       appBinary,
       // The mock keychain: the throwaway home has no keychain, and macOS would ask about that on screen
@@ -279,6 +283,18 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     return prepareWindow(page, theme, settings, ui);
   }
 
+  /**
+   * Stops the second Orca, hands its profile's folder to `change`, and starts it again on what is
+   * there then. Returns the new window; the one from before is gone.
+   */
+  async function restart(change) {
+    await stop();
+    await change(profileDir);
+    const page = await open();
+    await page.setViewport(width, height, scale);
+    return page;
+  }
+
   /** Stops the second Orca and removes its profile and the sample project. */
   async function tearDown() {
     await stop();
@@ -286,7 +302,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
   }
 
-  return { orca, orcaFromChat, gitIn, start, tearDown, worktree, workDir, projectDir, debugPort };
+  return { orca, orcaFromChat, gitIn, start, restart, tearDown, worktree, workDir, projectDir, debugPort };
 }
 
 // Cmd in the modifiers of a key sent over the DevTools protocol

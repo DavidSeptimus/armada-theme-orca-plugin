@@ -145,6 +145,9 @@ and `settings-terminal.png`, for the cards and the controls on them, and `bot-ch
 tab. All of it is an invented port team, written down in `scripts/sample-bots.mjs`: the script
 creates its projects, bots, chats and tasks in the second Orca, mostly with Orca's own command
 line, and `scripts/fake-claude.mjs` answers for the bots. Their automations are made paused.
+Everything has an age there, counted back from the capture, so a later run shows the same ones.
+Orca only knows the present, so the script stops the second Orca once all is made, moves the
+times in its profile back (`scripts/backdate.mjs`) and starts it again for the picture.
 
 The second Orca, its profile and the copy of the sample project are removed at the end.
 
