@@ -31,7 +31,7 @@ import {
   width,
 } from "./hidden-orca.mjs";
 import { timeline } from "./backdate.mjs";
-import { BOTS, CONVERSATION, PROJECTS } from "./sample-bots.mjs";
+import { AGES_HOLD, BOTS, CONVERSATION, PROJECTS } from "./sample-bots.mjs";
 
 const screenshotsDir = join(pluginDir, "screenshots");
 const OUT_DIRS = { dark: screenshotsDir, light: join(screenshotsDir, "light") };
@@ -355,7 +355,9 @@ async function addBot(page, { name, avatar, color, homeAge, chats, items = [], a
     // What there was before the newest chat counts as read
     await rpc(page, "bots.items.owner.opened", { botId });
     const turns = message ? [[message, reply, age]] : CONVERSATION;
-    times.begin(turns[0][2]);
+    const chatItems = items.filter((item) => item.in === title);
+    // A chat is as old as the oldest thing in it
+    times.begin(Math.max(...[...turns.map(([, , turnAge]) => turnAge), ...chatItems.map((item) => item.age)]));
     const { sessionId } = (await rpc(page, "bots.session.start", { botId })).result;
     chatIds.push(sessionId);
     for (const [asked, , turnAge] of turns) {
@@ -363,7 +365,6 @@ async function addBot(page, { name, avatar, color, homeAge, chats, items = [], a
       say(sessionId, asked);
     }
     orca("chat", "rename", "--session", sessionId, "--name", title);
-    const chatItems = items.filter((item) => item.in === title);
     if (chatItems.length > 0) addItems(sessionId, chatItems, times);
     if (homeAge && chatIds.length === chats.length - 1) {
       times.begin(homeAge);
@@ -411,13 +412,18 @@ async function shootBotChat(page) {
   let open;
   for (const bot of [...BOTS].reverse()) open = await addBot(page, bot, times);
   page.close();
-  page = await restart((profileDir) => times.apply(profileDir));
+  let agesSetAt;
+  page = await restart((profileDir) => {
+    agesSetAt = Date.now();
+    times.apply(profileDir);
+  });
   await checkSecondOrca(page);
+  // The window takes a moment to list the bots, and opens no chat before
+  await page.waitFor(`!!(${elementWithText(BOTS[0].name)})`, "the bots in the sidebar");
   // A chat that has not been looked at since its answer has a bell on its tab
   for (const chatId of open.chatIds) await openChat(page, open.botId, chatId);
   // The last reply, so a message the stand-in did not know is not in the picture unnoticed
   await page.waitFor(`document.body.innerText.includes("found no clash")`, "the bot's last reply");
-  // The first agent answered long ago by now, so a prompt that is coming is there already
   await closePrompts(page, 1000);
 
   // Room for every bot above the projects
@@ -426,9 +432,12 @@ async function shootBotChat(page) {
   const divider = await page.centerOf(dividerElement);
   await page.drag(divider, { x: divider.x, y: botsEnd });
   for (const name of ["Planned", "Closed"]) await page.clickOn(homeSection(name), name);
-  await page.sleep(1000);
+  // One that opened in the meantime
+  await closePrompts(page, 1000);
   await hideMachineName(page);
   await shoot(page, "bot-chat");
+  const taken = Date.now() - agesSetAt;
+  if (taken > AGES_HOLD) throw new Error(`bot-chat.png was taken ${Math.round(taken / 1000)} s after its ages were set, so they may be off. Run it again.`);
   return page;
 }
 

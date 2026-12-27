@@ -107,6 +107,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     }
   }
 
+  // Returns whether all of it is gone
   async function stop() {
     for (const signal of ["TERM", "KILL"]) {
       for (const pattern of processPatterns) {
@@ -120,10 +121,11 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
       }
       const deadline = Date.now() + 8000;
       while (Date.now() < deadline) {
-        if (processPatterns.every((pattern) => matchingProcesses(pattern).length === 0)) return;
+        if (processPatterns.every((pattern) => matchingProcesses(pattern).length === 0)) return true;
         await sleep(250);
       }
     }
+    return false;
   }
 
   // Set once this run has made the sample project, so a failed start never removes a folder of
@@ -288,7 +290,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
    * there then. Returns the new window; the one from before is gone.
    */
   async function restart(change) {
-    await stop();
+    if (!(await stop())) throw new Error("The second Orca did not stop, so its profile cannot be changed");
     await change(profileDir);
     const page = await open();
     await page.setViewport(width, height, scale);

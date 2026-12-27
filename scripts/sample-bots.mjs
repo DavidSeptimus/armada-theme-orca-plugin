@@ -2,9 +2,12 @@
 // projects beside them. capture-screenshots.mjs creates all of it in the second Orca, and
 // fake-claude.mjs answers each chat's messages with the replies here. Nothing in it is real.
 //
-// Each `age` is how long ago the thing last changed, when the picture is taken. Ages under an hour
-// leave room for the half minute between setting them and the picture.
-import { DAY, HOUR, MINUTE } from "./backdate.mjs";
+// Each `age` is how long ago the thing last changed, when the picture is taken. The picture comes up
+// to AGES_HOLD after the ages are set, and none of the times it shows changes within that.
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+export const AGES_HOLD = 45_000;
 
 const berthReply = `Not at 14:00: *Juniper Bay* has berth 3 until 17:00. **Berth 4** is free, and long enough for her 210 m:
 

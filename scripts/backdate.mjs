@@ -8,10 +8,6 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const MINUTE = 60_000;
-export const HOUR = 60 * MINUTE;
-export const DAY = 24 * HOUR;
-
 // The bots' items, and the chats
 const DATABASES = ["bot-items.sqlite", "agent-session-domain.db"];
 
