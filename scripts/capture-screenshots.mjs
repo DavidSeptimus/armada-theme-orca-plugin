@@ -419,7 +419,7 @@ async function shootBotChat(page) {
   });
   await checkSecondOrca(page);
   // The window takes a moment to list the bots, and opens no chat before
-  await page.waitFor(`!!(${elementWithText(BOTS[0].name)})`, "the bots in the sidebar");
+  await page.waitFor(`document.body.innerText.includes(${JSON.stringify(BOTS[0].name)})`, "the bots in the sidebar");
   // A chat that has not been looked at since its answer has a bell on its tab
   for (const chatId of open.chatIds) await openChat(page, open.botId, chatId);
   // The last reply, so a message the stand-in did not know is not in the picture unnoticed
