@@ -24,7 +24,7 @@ light theme. Their terminal colors are offered alongside them.
 | --- | --- |
 | ![A chat, Armada](screenshots/chat.png) | ![A chat, Armada Light](screenshots/light/chat.png) |
 | ![TypeScript, Armada](screenshots/typescript.png) | ![TypeScript, Armada Light](screenshots/light/typescript.png) |
-| ![Python, Armada](screenshots/python.png) | ![Python, Armada Light](screenshots/light/python.png) |
+| ![A chat with a bot, Armada](screenshots/bot-chat.png) | ![A chat with a bot, Armada Light](screenshots/light/bot-chat.png) |
 | ![HTML, Armada](screenshots/html.png) | ![HTML, Armada Light](screenshots/light/html.png) |
 | ![CSS, Armada](screenshots/css.png) | ![CSS, Armada Light](screenshots/light/css.png) |
 | ![JSON, Armada](screenshots/json.png) | ![JSON, Armada Light](screenshots/light/json.png) |

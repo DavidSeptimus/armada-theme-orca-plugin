@@ -69,9 +69,16 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     TMPDIR: process.env.TMPDIR ?? "/tmp",
   };
 
-  function orca(...args) {
+  const orca = (...args) => runCli({}, args);
+
+  // As the agent of one of the second Orca's chats would run it. A bot's items can only be written
+  // from the bot's own chats.
+  const orcaFromChat = (sessionId, ...args) =>
+    runCli({ ORCA_STRUCTURED_SESSION: "1", ORCA_AGENT_SESSION_ID: sessionId }, args);
+
+  function runCli(variables, args) {
     const out = execFileSync(cliBinary, [...args, "--json"], {
-      env: { ...cleanEnv, ORCA_USER_DATA_PATH: profileDir },
+      env: { ...cleanEnv, ...variables, ORCA_USER_DATA_PATH: profileDir },
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -80,10 +87,12 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     return reply.result;
   }
 
-  function git(...args) {
+  const git = (...args) => gitIn(projectDir, ...args);
+
+  function gitIn(cwd, ...args) {
     // A throwaway repository: its own identity, and no signing, whatever the machine's git is set to
     const identity = ["-c", "user.name=Harbor", "-c", "user.email=harbor@example.com", "-c", "commit.gpgsign=false"];
-    return execFileSync("git", [...identity, ...args], { cwd: projectDir, env: cleanEnv, encoding: "utf8" });
+    return execFileSync("git", [...identity, ...args], { cwd, env: cleanEnv, encoding: "utf8" });
   }
 
   // The second Orca's main process is told apart by its debugging port, and every process it
@@ -277,7 +286,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
   }
 
-  return { orca, start, tearDown, worktree, workDir, projectDir, debugPort };
+  return { orca, orcaFromChat, gitIn, start, tearDown, worktree, workDir, projectDir, debugPort };
 }
 
 // Cmd in the modifiers of a key sent over the DevTools protocol

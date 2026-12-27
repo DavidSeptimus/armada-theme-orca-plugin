@@ -622,7 +622,7 @@ const cover = {
 };
 const SUBJECTS = [
   ["chat", "A chat with an agent", "A chat"],
-  ["python", "A Python file", "Python"],
+  ["bot-chat", "A chat with a bot, beside its tasks and a list of bots and projects,", "A chat with a bot"],
   ["diff", "A diff of a TypeScript file", "A diff"],
 ];
 const screenshots = SUBJECTS.flatMap(([name, what, caption]) => [

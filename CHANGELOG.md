@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The plugin's page shows a chat with a bot, beside its tasks and a list of bots and projects, in
+  place of the Python file.
+
 ## 1.5.0 (2026-12-26)
 
 - Armada: lines Orca draws in the border color inside menus, popovers and dialogs are visible,

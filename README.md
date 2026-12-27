@@ -125,13 +125,13 @@ every 30 minutes. The listing and its status are at
 ## Screenshots
 
 ```sh
-npm run screenshots [-- dark|light]
+npm run screenshots [-- dark|light] [bot-chat]
 ```
 
 This retakes the screenshots under `screenshots/` from the plugin as it is in this folder, so run
 `npm run build` first. Armada's pictures go to `screenshots/` and Armada Light's to
-`screenshots/light/`, under the same names; with `dark` or `light`, only that theme's are taken.
-For each theme it starts a second copy of Orca whose window is never shown, on a throwaway
+`screenshots/light/`, under the same names; with `dark` or `light`, only that theme's are taken, and
+with `bot-chat` only that picture. For each theme it starts a second copy of Orca whose window is never shown, on a throwaway
 profile with its own home folder, so the Orca you are working in is not touched and can stay open.
 It installs the themes there, without the pictures the manifest names, selects the theme, opens
 the files of `scripts/sample-project` one by one and saves a picture of each. Then come the diff and the terminal, and `cover.png`, the
@@ -139,8 +139,14 @@ picture the listing's cover is made from: a file with a terminal below that prin
 the 16 terminal colors, the same test the pictures of Orca's own themes use. After it comes `chat.png`, a chat with an agent. The agent is
 `scripts/fake-claude.mjs`, put on the second Orca's path under the name `claude`: it gives the
 same answer each time and needs no account. Last come two settings pages, `settings-appearance.png`
-and `settings-terminal.png`, for the cards and the controls on them. The second Orca, its profile
-and the copy of the sample project are removed at the end.
+and `settings-terminal.png`, for the cards and the controls on them, and `bot-chat.png`.
+
+`bot-chat.png` is a chat with a bot, between a sidebar of bots and projects and the bot's Home
+tab. All of it is an invented port team, written down in `scripts/sample-bots.mjs`: the script
+creates its projects, bots, chats and tasks in the second Orca, mostly with Orca's own command
+line, and `scripts/fake-claude.mjs` answers for the bots. Their automations are made paused.
+
+The second Orca, its profile and the copy of the sample project are removed at the end.
 
 macOS only. The switch that gives Orca a separate profile is the one its own end-to-end tests use.
 It is not a documented option, so an Orca update can break the script.
@@ -156,8 +162,8 @@ pictures: Armada in front and above, Armada Light behind and below, on a navy ba
 Armada's blues. It needs ImageMagick 7 (`magick`). `npm run screenshots` runs it at the end when
 it has taken both themes; run it by hand after capturing one theme alone.
 
-The manifest names the cover and six screenshots, which is the most Orca takes: a chat, a Python
-file and a diff, each in both themes. A light picture carries `"theme": "light"` and a dark one
+The manifest names the cover and six screenshots, which is the most Orca takes: a chat, a chat
+with a bot and a diff, each in both themes. A light picture carries `"theme": "light"` and a dark one
 `"theme": "dark"`, Orca's mark for a picture that is for people in that mode. Orca 1.4.274 shows
 all six whatever its mode, so each dark picture is followed by its light one and the caption names
 the theme. `README.main.md` shows every subject in both themes.

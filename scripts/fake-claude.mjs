@@ -1,12 +1,13 @@
-// A stand-in for the `claude` command, for the chat screenshot. Orca draws a chat from what
-// Claude Code says over its stream-json protocol; this speaks just enough of it to answer the
-// one question capture-screenshots.mjs asks, always with the same words, so the picture needs
-// no account and comes out the same each time.
+// A stand-in for the `claude` command, for the chat screenshots. Orca draws a chat from what
+// Claude Code says over its stream-json protocol; this speaks just enough of it to answer what
+// capture-screenshots.mjs asks, always with the same words, so the pictures need no account and
+// come out the same each time. The bots' replies are in sample-bots.mjs.
 //
 // It follows what Orca 1.4.271 asks of the command. The protocol is Claude Code's own, but which
 // parts Orca uses is not documented, so an Orca update may break this.
 
 import { randomBytes, randomUUID } from "node:crypto";
+import { replyTo } from "./sample-bots.mjs";
 
 const TITLE = "How booking picks a berth";
 const MODEL = "claude-sonnet-5-5";
@@ -85,11 +86,18 @@ if (option("output-format") !== "stream-json") {
     });
   }
 
-  function answer(question) {
+  const textOf = ({ content }) =>
+    typeof content === "string" ? content : content.map((block) => block.text ?? "").join("");
+
+  async function answer(question) {
     start();
+    const botReply = replyTo(textOf(question.message).trim());
+    const reply = botReply ?? REPLY;
     if (argv.includes("--replay-user-messages")) {
       send({ ...question, session_id: sessionId, parent_tool_use_id: null, isReplay: true });
     }
+    // Orca shows how long a turn took, and a bot that worked for 0 seconds looks wrong
+    if (botReply) await new Promise((resolve) => setTimeout(resolve, 3000));
     send({
       type: "assistant",
       message: {
@@ -97,7 +105,7 @@ if (option("output-format") !== "stream-json") {
         type: "message",
         role: "assistant",
         model: MODEL,
-        content: [{ type: "text", text: REPLY }],
+        content: [{ type: "text", text: reply }],
         stop_reason: "end_turn",
         stop_sequence: null,
         usage,
@@ -113,7 +121,7 @@ if (option("output-format") !== "stream-json") {
       duration_ms: 4200,
       duration_api_ms: 3900,
       num_turns: 1,
-      result: REPLY,
+      result: reply,
       stop_reason: "end_turn",
       session_id: sessionId,
       total_cost_usd: 0.01,

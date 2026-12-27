@@ -5,15 +5,16 @@
 // the one Orca's own end-to-end tests use. It is not a documented option, so an Orca update may
 // break this script; nothing else in the plugin depends on it.
 //
-//   npm run screenshots [-- dark|light]
+//   npm run screenshots [-- dark|light] [bot-chat]
 //
 // Armada's pictures go to screenshots/ and Armada Light's to screenshots/light/, under the same
 // names. Each theme gets a second Orca of its own, started from an empty profile, so the two sets
 // show the same window. With a name, only that theme is captured.
+// With bot-chat, only that picture is taken; it needs nothing the others leave behind.
 //
 // macOS only. Needs Orca installed, and git. The second Orca is scripts/hidden-orca.mjs.
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import {
@@ -28,6 +29,7 @@ import {
   THEMES,
   width,
 } from "./hidden-orca.mjs";
+import { BOTS, CONVERSATION, PROJECTS } from "./sample-bots.mjs";
 
 const screenshotsDir = join(pluginDir, "screenshots");
 const OUT_DIRS = { dark: screenshotsDir, light: join(screenshotsDir, "light") };
@@ -40,11 +42,13 @@ const second = hiddenOrca({
   projectDirVariable: "CAPTURE_PROJECT_DIR",
   debugPort: Number(process.env.CAPTURE_DEBUG_PORT ?? 9333),
 });
-const { orca, worktree, workDir } = second;
+const { orca, orcaFromChat, gitIn, worktree, workDir, projectDir } = second;
 
-const requested = [...new Set(process.argv.slice(2))];
+const names = new Set(process.argv.slice(2));
+const botChatOnly = names.delete("bot-chat");
+const requested = [...names];
 for (const name of requested) {
-  if (!Object.hasOwn(THEMES, name)) throw new Error(`No theme named ${name}. Name dark or light, or neither for both.`);
+  if (!Object.hasOwn(THEMES, name)) throw new Error(`No theme named ${name}. Name dark or light, or neither for both, and bot-chat for that picture alone.`);
 }
 // CAPTURE_KEEP leaves the second Orca up after a theme, so there is no starting one for the next
 if (process.env.CAPTURE_KEEP && requested.length !== 1) {
@@ -77,9 +81,9 @@ const hideCursorMarks = `(() => {
     "{ visibility: hidden !important; }",
     ".monaco-editor .line-numbers.active-line-number { color: " + lineNumber + " !important; }",
     ".ProseMirror { caret-color: transparent !important; }",
-    // Orca's notices in the corner of the window: an update that is ready, a tip. They depend on
-    // the day the pictures are taken, not on the theme.
-    ".notification-card-stack, [data-sonner-toaster] { display: none !important; }",
+    // Orca's notices: an update that is ready, a tip, the count of updates in the status bar.
+    // They depend on the day the pictures are taken, not on the theme.
+    ".notification-card-stack, [data-sonner-toaster], [data-sidebar-update-pill], [data-status-bar-attention] { display: none !important; }",
   ].join(" ");
   document.head.append(style);
 })()`;
@@ -221,7 +225,12 @@ async function shootChat(page) {
     await page.waitFor(hint, "the cards hint", 5000).catch(() => {});
     await page.waitFor(`!(${hint})`, "the cards hint to close", 15000);
   }
-  // Under the message box Orca names the machine the agent runs on
+  await hideMachineName(page);
+  await shoot(page, "chat");
+}
+
+// Under the message box Orca names the machine the agent runs on
+async function hideMachineName(page) {
   await page.evaluate(`(() => {
     const names = ${JSON.stringify(machineNames())};
     for (const element of document.querySelectorAll("button, span, div")) {
@@ -231,7 +240,130 @@ async function shootChat(page) {
       }
     }
   })()`);
-  await shoot(page, "chat");
+}
+
+// ---- The chat with a bot, among the bots and projects of an invented team (sample-bots.mjs) ----
+
+// Where the sidebar's bots end and its projects begin
+const botsEnd = 630;
+
+// A call to the second Orca's runtime through its own window, for what its CLI has no command for
+async function rpc(page, method, params) {
+  const call = `window.api.runtime.call(${JSON.stringify({ method, params })})`;
+  const reply = await page.evaluate(call);
+  if (!reply.ok) throw new Error(`${method}: ${reply.error?.message}`);
+  return reply;
+}
+
+// The CLI and the window must both be the second Orca before anything is created in it
+async function checkSecondOrca(page) {
+  const { runtimeId } = orca("status").runtime;
+  const { _meta: window } = await rpc(page, "status.get", {});
+  if (!runtimeId || window.runtimeId !== runtimeId) throw new Error("The CLI and the window are not the same Orca");
+}
+
+async function addProjects() {
+  // Orca shows only their names, so they need no path without a user name
+  const projectsDir = join(workDir, "projects");
+  await rm(projectsDir, { recursive: true, force: true });
+  for (const { name, workspaces } of PROJECTS) {
+    let path = projectDir;
+    if (name !== "harbor") {
+      path = join(projectsDir, name);
+      await mkdir(path, { recursive: true });
+      gitIn(path, "init", "-q", "-b", "main");
+      gitIn(path, "commit", "-q", "--allow-empty", "-m", `Start ${name}`);
+      orca("repo", "add", "--path", path);
+    }
+    for (const { name: workspace, status, agent } of workspaces) {
+      const created = orca("worktree", "create", "--repo", `path:${path}`, "--name", workspace, "--no-parent");
+      const selector = `path:${created.worktree.path}`;
+      orca("worktree", "set", "--worktree", selector, "--workspace-status", status, "--read");
+      if (agent) orca("agent", "launch", "--agent", "claude", "--surface", "chat", "--worktree", selector, "--prompt", agent);
+    }
+  }
+}
+
+// Sends a message and waits for its answer
+function say(sessionId, message) {
+  const sent = orca("agent", "send", `orca_session_id:${sessionId}`, message);
+  orca("agent", "wait", sent.receipt.requestId);
+}
+
+// Adds a chat's items, then gives each its status. The questions come last, so the chat ends with
+// what it asks.
+function addItems(sessionId, items) {
+  const numbered = items.map((item) => {
+    const status = item.status === "planned" ? "planned" : "in-progress";
+    const { number } = orcaFromChat(sessionId, "bot", "item", "add", "--title", item.title, "--status", status).item;
+    return { ...item, number };
+  });
+  for (const { number, status, note, comment, ask, options } of numbered.sort((a, b) => !!a.ask - !!b.ask)) {
+    if (status === "planned" || status === "in-progress") continue;
+    const change = ["bot", "item", "set", String(number), "--status", status];
+    if (note) change.push("--note", note);
+    if (ask) change.push("--comment", comment, "--ask", ask, ...options.flatMap((option) => ["--option", option]));
+    orcaFromChat(sessionId, ...change);
+  }
+}
+
+// Creates a bot with its automations, chats and items. Returns the bot's id and its chats', the
+// first chat last.
+async function addBot(page, { name, avatar, color, chats, items = [], automations = [] }) {
+  // takingOver leaves out the first message Orca sends a new bot. Claude is the stand-in here, so
+  // no bot runs a real agent.
+  const created = await rpc(page, "bots.create", { name, agent: "claude", avatar, avatarColor: color, takingOver: true });
+  const botId = created.result.bot.id;
+  // The two things a new bot does by itself on a schedule
+  await rpc(page, "bots.lookAround.set", { botId, on: false });
+  await rpc(page, "bots.update", { botId, updates: { tidyUp: { on: false } } });
+  for (const [title, time, prompt] of automations) {
+    orca("automations", "create", "--bot", name, "--name", title, "--trigger", "daily", "--time", time, "--prompt", prompt, "--disabled");
+  }
+
+  const chatIds = [];
+  // Orca lists the newest chat first
+  for (const [title, message] of [...chats].reverse()) {
+    // What there was before the newest chat counts as read
+    await rpc(page, "bots.items.owner.opened", { botId });
+    const { sessionId } = (await rpc(page, "bots.session.start", { botId })).result;
+    chatIds.push(sessionId);
+    for (const text of message ? [message] : CONVERSATION.map(([asked]) => asked)) say(sessionId, text);
+    orca("chat", "rename", "--session", sessionId, "--name", title);
+    addItems(sessionId, items.filter((item) => item.in === title));
+  }
+  return { botId, chatIds };
+}
+
+// A section of the bot's Home tab, by its heading
+const homeSection = (name) =>
+  `[...document.querySelectorAll("h3")].find((element) => element.textContent.trim() === ${JSON.stringify(name)})`;
+
+async function shootBotChat(page) {
+  await checkSecondOrca(page);
+  // The home folder, which is hidden but counted under the projects
+  for (const repo of orca("repo", "list").repos) {
+    if (repo.path !== projectDir) await page.evaluate(`window.api.repos.removeForHost({ repoId: ${JSON.stringify(repo.id)}, hostId: "local" })`);
+  }
+  await page.evaluate(`window.api.ui.set({ hideDefaultBranchWorkspace: true, alwaysShowDefaultBranchWorkspace: false })`);
+  await addProjects();
+
+  // The newest bot is listed first
+  let open;
+  for (const bot of [...BOTS].reverse()) open = await addBot(page, bot);
+  // A chat that has not been looked at since its answer has a bell on its tab
+  for (const chatId of open.chatIds) {
+    await rpc(page, "bots.chats.open", { botId: open.botId, chatId, focus: true });
+    await page.sleep(1500);
+  }
+
+  // Room for every bot above the projects
+  const divider = await page.centerOf(`document.querySelector("[aria-label='Resize bots and projects']")`);
+  await page.drag(divider, { x: divider.x, y: botsEnd });
+  for (const name of ["Planned", "Closed"]) await page.clickOn(homeSection(name), name);
+  await page.sleep(1000);
+  await hideMachineName(page);
+  await shoot(page, "bot-chat");
 }
 
 // Settings pages: cards, selects, steppers, switches and sliders. Two whose first screen shows no
@@ -259,6 +391,29 @@ async function shootSettings(page) {
 
 checkPlatform();
 
+async function shootSampleProject(page) {
+  await shootFile(page, "typescript", "src/schedule.ts");
+  await shootFile(page, "html", "src/index.html");
+  await shootFile(page, "css", "src/styles.css");
+  await shootFile(page, "json", "package.json");
+  // In the row of tabs the next pictures show
+  orca("file", "open", "scripts/tides.py", "--worktree", worktree, "--focus");
+  await shootFile(page, "markdown", "README.md");
+
+  orca("file", "diff", "src/schedule.ts", "--worktree", worktree, "--focus");
+  await page.sleep(1500);
+  await scrollDiffToTop(page);
+  await shoot(page, "diff");
+
+  await writeFile(join(workDir, "terminal-demo.sh"), terminalDemo);
+  openTerminal();
+  await page.sleep(4000);
+  await shoot(page, "terminal");
+  await shootCover(page);
+  await shootChat(page);
+  await shootSettings(page);
+}
+
 async function capture(variant) {
   outDir = variant.outDir;
   await mkdir(outDir, { recursive: true });
@@ -269,25 +424,8 @@ async function capture(variant) {
     page = await second.start(variant);
 
     console.log(`Capturing to ${outDir}`);
-    await shootFile(page, "typescript", "src/schedule.ts");
-    await shootFile(page, "html", "src/index.html");
-    await shootFile(page, "css", "src/styles.css");
-    await shootFile(page, "json", "package.json");
-    await shootFile(page, "python", "scripts/tides.py");
-    await shootFile(page, "markdown", "README.md");
-
-    orca("file", "diff", "src/schedule.ts", "--worktree", worktree, "--focus");
-    await page.sleep(1500);
-    await scrollDiffToTop(page);
-    await shoot(page, "diff");
-
-    await writeFile(join(workDir, "terminal-demo.sh"), terminalDemo);
-    openTerminal();
-    await page.sleep(4000);
-    await shoot(page, "terminal");
-    await shootCover(page);
-    await shootChat(page);
-    await shootSettings(page);
+    if (!botChatOnly) await shootSampleProject(page);
+    await shootBotChat(page);
   } catch (error) {
     // CAPTURE_KEEP exits below, before the error would be printed
     if (process.env.CAPTURE_KEEP) {
@@ -309,7 +447,9 @@ for (const variant of variants) {
 
 // The cover of the plugin's page is made from both themes' cover.png, so it is stale as soon as
 // either is retaken
-if (variants.length === Object.keys(THEMES).length) {
+if (botChatOnly) {
+  // The cover's pictures are as they were
+} else if (variants.length === Object.keys(THEMES).length) {
   execFileSync(process.execPath, [join(pluginDir, "scripts/compose-cover.mjs")], { stdio: "inherit" });
 } else {
   console.log("One theme captured: run `npm run cover` to remake the cover of the plugin's page.");
