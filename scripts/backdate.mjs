@@ -1,4 +1,4 @@
-// Moves times stored in a stopped Orca's profile into the past, for the bot chat picture: its
+// Moves times stored in a stopped Orca's profile into the past, for the pictures: their
 // script makes in a minute what is to look like days of work. Only ever used on the throwaway
 // profile of scripts/hidden-orca.mjs.
 //
@@ -14,15 +14,26 @@ const DATABASES = ["bot-items.sqlite", "agent-session-domain.db"];
 /** Records which times belong to which step. A step lasts until the next one begins. */
 export function timeline() {
   const steps = [];
+  let applied;
   return {
     /** From here on, what is made is `age` ms old. */
     begin(age) {
       steps.push({ from: Date.now(), age });
     },
 
-    /** Moves each step's times so that its end is its age before now. */
+    /**
+     * Moves each step's times so that its end is its age before now. When that was done before,
+     * moves them on by the time since, so that the ages are the same again.
+     */
     apply(profileDir) {
       const now = Date.now();
+      if (applied) {
+        // What was made since, such as when a chat was read, stays after the rest and before now
+        const since = now - applied.at;
+        moveAll(profileDir, (time) => (time >= applied.oldest && time < now ? Math.min(time + since, now) : time));
+        applied = { at: now, oldest: applied.oldest + since };
+        return;
+      }
       const spans = steps.map(({ from, age }, index) => {
         const to = steps[index + 1]?.from ?? now;
         return { from, to, shift: age === 0 ? 0 : now - age - to };
@@ -31,9 +42,14 @@ export function timeline() {
         const span = spans.find(({ from, to }) => time >= from && time < to);
         return span ? time + span.shift : time;
       };
-      for (const name of DATABASES) moveTimes(join(profileDir, name), move);
+      moveAll(profileDir, move);
+      applied = { at: now, oldest: Math.min(...spans.map(({ from, shift }) => from + shift)) };
     },
   };
+}
+
+function moveAll(profileDir, move) {
+  for (const name of DATABASES) moveTimes(join(profileDir, name), move);
 }
 
 function moveTimes(path, move) {

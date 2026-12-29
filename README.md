@@ -131,23 +131,32 @@ npm run screenshots [-- dark|light] [bot-chat]
 This retakes the screenshots under `screenshots/` from the plugin as it is in this folder, so run
 `npm run build` first. Armada's pictures go to `screenshots/` and Armada Light's to
 `screenshots/light/`, under the same names; with `dark` or `light`, only that theme's are taken, and
-with `bot-chat` only that picture. For each theme it starts a second copy of Orca whose window is never shown, on a throwaway
-profile with its own home folder, so the Orca you are working in is not touched and can stay open.
-It installs the themes there, without the pictures the manifest names, selects the theme, opens
-the files of `scripts/sample-project` one by one and saves a picture of each. Then come the diff and the terminal, and `cover.png`, the
-picture the listing's cover is made from: a file with a terminal below that prints git output and
-the 16 terminal colors, the same test the pictures of Orca's own themes use. After it comes `chat.png`, a chat with an agent. The agent is
-`scripts/fake-claude.mjs`, put on the second Orca's path under the name `claude`: it gives the
-same answer each time and needs no account. Last come two settings pages, `settings-appearance.png`
-and `settings-terminal.png`, for the cards and the controls on them, and `bot-chat.png`.
+with `bot-chat` only that picture. For each theme it starts a second copy of Orca whose window is
+never shown, on a throwaway profile with its own home folder, so the Orca you are working in is not
+touched and can stay open. It installs the themes there, without the pictures the manifest names,
+and selects the theme.
 
-`bot-chat.png` is a chat with a bot, between a sidebar of bots and projects and the bot's Home
-tab. All of it is an invented port team, written down in `scripts/sample-bots.mjs`: the script
-creates its projects, bots, chats and tasks in the second Orca, mostly with Orca's own command
-line, and `scripts/fake-claude.mjs` answers for the bots. Their automations are made paused.
-Everything has an age there, counted back from the capture, so a later run shows the same ones.
-Orca only knows the present, so the script stops the second Orca once all is made, moves the
-times in its profile back (`scripts/backdate.mjs`) and starts it again for the picture.
+Every picture but the settings pages shows a left sidebar in heavy use: the bots, chats, projects
+and workspaces of an invented port team, written down in `scripts/sample-bots.mjs`. The script
+creates them first, mostly with Orca's own command line. `scripts/fake-claude.mjs`, put on the
+second Orca's path under the name `claude`, answers for every agent and bot: it gives the same
+answers each time and needs no account. The bots' automations are made paused.
+
+Everything there has an age, counted back from the capture, so a later run shows the same ones.
+Orca only knows the present, so the script stops the second Orca, moves the times in its profile
+back (`scripts/backdate.mjs`) and starts it again. The ages are right for `AGES_HOLD`, less than a
+full run takes, so this is done before each of the two groups of pictures, and a picture taken
+later than that fails the run:
+
+1. `bot-chat.png`, a chat with a bot, between the sidebar and the bot's Home tab.
+2. The rest, with the sample project's own checkout open, its card selected in the sidebar. The
+   files of `scripts/sample-project` come one by one, then the diff and the terminal, and
+   `cover.png`, the picture the listing's cover is made from: a file with a terminal below that
+   prints git output and the 16 terminal colors, the same test the pictures of Orca's own themes
+   use. After it comes `chat.png`, a chat with an agent. It is in the workspace from the start, as
+   a workspace with nothing running is dimmed in the sidebar; its tab is hidden until then. Last
+   come two settings pages, `settings-appearance.png` and `settings-terminal.png`, for the cards
+   and the controls on them.
 
 The second Orca, its profile and the copy of the sample project are removed at the end.
 
