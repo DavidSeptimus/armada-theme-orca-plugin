@@ -93,18 +93,27 @@ const hideCursorMarks = `(() => {
 // Where the pictures of the theme being captured go
 let outDir;
 
+// Where it hovers nothing
+const parkPointer = (page) =>
+  page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: width / 2, y: height - 2 });
+
 async function shoot(page, name, { withoutChatTab = false } = {}) {
   await page.evaluate(hideCursorMarks);
   if (withoutChatTab) await placeChatTab(page, false);
-  // Park the pointer where it hovers nothing
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: width / 2, y: height - 2 });
+  await parkPointer(page);
   await page.sleep(1200);
-  const path = join(outDir, `${name}.png`);
-  await page.screenshot(path);
+  // One that opened since the group began
+  if (await page.evaluate(`!!(${elementWithText("Later")} ?? ${elementWithText("Got it")})`)) {
+    await closePrompts(page, 1000);
+    await parkPointer(page);
+    await page.sleep(500);
+  }
+  // Before the file is written, so a late picture does not replace a good one
   const taken = Date.now() - agesSetAt;
   if (!name.startsWith("settings-") && taken > AGES_HOLD) {
     throw new Error(`${name}.png was taken ${Math.round(taken / 1000)} s after its ages were set, so they may be off. Run it again.`);
   }
+  await page.screenshot(join(outDir, `${name}.png`));
   console.log(`  ${name}.png, ${Math.round(taken / 1000)} s after its ages were set`);
 }
 
@@ -511,10 +520,13 @@ async function shootBotChat(page, open) {
   await closePrompts(page, 1000);
   await hideMachineName(page);
   // The chat opens at its end, with the first message cut off by a few pixels
+  const firstMessage = `[...document.querySelectorAll("p")].find((element) => element.innerText.startsWith(${JSON.stringify(CONVERSATION[0][0].replaceAll("*", ""))}))`;
+  await page.waitFor(`!!(${firstMessage})`, "the bot chat's first message");
   await page.evaluate(`(() => {
-    const message = [...document.querySelectorAll("p")].find((element) => element.innerText.startsWith("Northern Tern is now due"));
-    let scroller = message;
-    while (scroller.scrollHeight <= scroller.clientHeight || getComputedStyle(scroller).overflowY === "visible") scroller = scroller.parentElement;
+    const message = ${firstMessage};
+    let scroller = message.parentElement;
+    while (scroller && (scroller.scrollHeight <= scroller.clientHeight || getComputedStyle(scroller).overflowY === "visible")) scroller = scroller.parentElement;
+    if (!scroller) return; // All of the chat fits
     scroller.scrollTop -= scroller.getBoundingClientRect().top + 18 - message.getBoundingClientRect().top;
   })()`);
   await shoot(page, "bot-chat");

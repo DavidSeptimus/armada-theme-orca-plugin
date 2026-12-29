@@ -28,7 +28,8 @@ export function timeline() {
     apply(profileDir) {
       const now = Date.now();
       if (applied) {
-        // What was made since, such as when a chat was read, stays after the rest and before now
+        // What was made since, such as when a chat was read, becomes now: left as it is, it would
+        // come before the newest of the rest, and what was read would be unread again
         const since = now - applied.at;
         moveAll(profileDir, (time) => (time >= applied.oldest && time < now ? Math.min(time + since, now) : time));
         applied = { at: now, oldest: applied.oldest + since };
