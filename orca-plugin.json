@@ -3,7 +3,7 @@
   "id": "armada-theme",
   "publisher": "davidseptimus",
   "name": "Armada for Orca",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "execution": "data",
   "description": "Dark and light color themes inspired by the themes of JetBrains Fleet and Air.",
   "license": "MIT",
@@ -29,15 +29,15 @@
       "theme": "light"
     },
     {
-      "path": "screenshots/python.png",
-      "alt": "A Python file in Orca with the Armada theme",
-      "caption": "Python, Armada",
+      "path": "screenshots/bot-chat.png",
+      "alt": "A chat with a bot, beside its tasks and a list of bots and projects, in Orca with the Armada theme",
+      "caption": "A chat with a bot, Armada",
       "theme": "dark"
     },
     {
-      "path": "screenshots/light/python.png",
-      "alt": "A Python file in Orca with the Armada Light theme",
-      "caption": "Python, Armada Light",
+      "path": "screenshots/light/bot-chat.png",
+      "alt": "A chat with a bot, beside its tasks and a list of bots and projects, in Orca with the Armada Light theme",
+      "caption": "A chat with a bot, Armada Light",
       "theme": "light"
     },
     {

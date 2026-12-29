@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.6.0 (2026-12-29)
+
+- The plugin's page shows a chat with a bot, beside its tasks and a list of bots and projects, in
+  place of the Python file.
+- Every picture shows Orca in heavy use: a left sidebar full of bots, chats, projects and
+  workspaces.
+- Armada: your own messages in the chat have a stronger fill, 10% (`#E0E1E41A`), up from 5%, as
+  in Orca's own dark theme. Orca 1.4.325 took the outline off them, so the fill alone marks them.
+- The code colors are rebuilt in layers. A base of Armada's color for each kind of token
+  (comments, strings, keywords, functions, types, properties, tags, headings and so on) colors
+  every language, as Orca reads one list of such scopes for all of them. On top of it come
+  Armada's own colors for TypeScript, TSX, JavaScript and JSX, which Orca's editor reads for those
+  languages, and a few colors named for the tokens of Orca's other languages. Before, the theme
+  file kept Tachi Code's rules in the order they came until it was full.
+- Python: `self` and `cls` are coral in Armada and mauve in Armada Light, no longer the text
+  color. Armada: a parameter is upright, no longer italic.
+- In a Markdown file's source, a `diff` code block's added and removed lines take the green and
+  red of Armada's own diffs: `#69B090` and `#F87C88` in Armada, `#14835E` and `#D73251` in
+  Armada Light, no longer Orca's own. Chat code blocks and the rendered Markdown view keep
+  Orca's colors.
+- In a Markdown file's source, inline code is pink in Armada and green in Armada Light, no longer
+  Orca's own orange and red. A component in a JSX or TSX code block there is orange in Armada
+  and brown in Armada Light.
+- Armada: in the editor, a TypeScript, TSX or JavaScript parameter is no longer italic.
+- Code that a syntax plugin's grammar marks as invalid is the text color in both themes, no
+  longer Orca's red.
+- The themes no longer carry their colors for the TextMate scopes of other languages, such as
+  Java, Kotlin, Go, Python, Rust, CSS and Markdown, nor Armada's colors for log files, Mermaid and
+  a Markdown heading underlined with `===`. Orca 1.4.307 and later never read them; Orca before
+  it read them in Markdown code blocks.
+
 ## 1.5.0 (2026-12-26)
 
 - Armada: lines Orca draws in the border color inside menus, popovers and dialogs are visible,
