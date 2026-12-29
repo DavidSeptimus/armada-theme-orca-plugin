@@ -91,13 +91,12 @@ if (option("output-format") !== "stream-json") {
 
   async function answer(question) {
     start();
-    const botReply = replyTo(textOf(question.message).trim());
-    const reply = botReply ?? REPLY;
+    const reply = replyTo(textOf(question.message).trim()) ?? REPLY;
     if (argv.includes("--replay-user-messages")) {
       send({ ...question, session_id: sessionId, parent_tool_use_id: null, isReplay: true });
     }
-    // Orca shows how long a turn took, and a bot that worked for 0 seconds looks wrong
-    if (botReply) await new Promise((resolve) => setTimeout(resolve, 3000));
+    // Orca shows how long a turn took, and 0 seconds looks wrong
+    await new Promise((resolve) => setTimeout(resolve, 3000));
     send({
       type: "assistant",
       message: {

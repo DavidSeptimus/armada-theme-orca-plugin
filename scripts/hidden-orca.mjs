@@ -89,10 +89,11 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
 
   const git = (...args) => gitIn(projectDir, ...args);
 
+  // A throwaway repository: its own identity, and no signing, whatever the machine's git is set to
+  const gitIdentity = ["-c", "user.name=Harbor", "-c", "user.email=harbor@example.com", "-c", "commit.gpgsign=false"];
+
   function gitIn(cwd, ...args) {
-    // A throwaway repository: its own identity, and no signing, whatever the machine's git is set to
-    const identity = ["-c", "user.name=Harbor", "-c", "user.email=harbor@example.com", "-c", "commit.gpgsign=false"];
-    return execFileSync("git", [...identity, ...args], { cwd, env: cleanEnv, encoding: "utf8" });
+    return execFileSync("git", [...gitIdentity, ...args], { cwd, env: cleanEnv, encoding: "utf8" });
   }
 
   // The second Orca's main process is told apart by its debugging port, and every process it
@@ -144,7 +145,12 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
 
     git("init", "-q", "-b", "main");
     git("add", ".");
-    git("commit", "-q", "-m", "Book the smallest free berth");
+    // The status bar shows its age
+    const threeDaysAgo = new Date(Date.now() - 3.1 * 24 * 60 * 60 * 1000).toISOString();
+    execFileSync("git", [...gitIdentity, "commit", "-q", "-m", "Book the smallest free berth"], {
+      cwd: projectDir,
+      env: { ...cleanEnv, GIT_AUTHOR_DATE: threeDaysAgo, GIT_COMMITTER_DATE: threeDaysAgo },
+    });
 
     // Changes after the commit, for the file tree's git colors and the diff
     await writeFile(join(projectDir, "src/config.ts"), 'export const API_URL = "/api/vessels";\n');

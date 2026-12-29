@@ -1,8 +1,8 @@
-// The invented port team in the bot chat picture: its bots with their chats and items, and the
-// projects beside them. capture-screenshots.mjs creates all of it in the second Orca, and
+// The invented port team in the left sidebar of the pictures: its bots with their chats and items,
+// and the projects below them. capture-screenshots.mjs creates all of it in the second Orca, and
 // fake-claude.mjs answers each chat's messages with the replies here. Nothing in it is real.
 //
-// Each `age` is how long ago the thing last changed, when the picture is taken. The picture comes up
+// Each `age` is how long ago the thing last changed, when a picture is taken. A picture comes up
 // to AGES_HOLD after the ages are set, and none of the times it shows changes within that.
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -125,6 +125,9 @@ export const BOTS = [
     ],
   },
 ];
+
+/** The agent chat in harbor's own checkout, the workspace open in every picture but the bot chat. */
+export const HARBOR_CHAT_AGE = 12 * MINUTE;
 
 const TIDE_TASK = "Take the tide into account when booking a berth.";
 

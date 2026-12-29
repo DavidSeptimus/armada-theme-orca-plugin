@@ -31,7 +31,7 @@ import {
   width,
 } from "./hidden-orca.mjs";
 import { timeline } from "./backdate.mjs";
-import { AGES_HOLD, BOTS, CONVERSATION, PROJECTS } from "./sample-bots.mjs";
+import { AGES_HOLD, BOTS, CONVERSATION, HARBOR_CHAT_AGE, PROJECTS } from "./sample-bots.mjs";
 
 const screenshotsDir = join(pluginDir, "screenshots");
 const OUT_DIRS = { dark: screenshotsDir, light: join(screenshotsDir, "light") };
@@ -46,9 +46,9 @@ const second = hiddenOrca({
 });
 const { orca, orcaFromChat, gitIn, restart, worktree, workDir, projectDir } = second;
 
-const names = new Set(process.argv.slice(2));
-const botChatOnly = names.delete("bot-chat");
-const requested = [...names];
+const args = new Set(process.argv.slice(2));
+const botChatOnly = args.delete("bot-chat");
+const requested = [...args];
 for (const name of requested) {
   if (!Object.hasOwn(THEMES, name)) throw new Error(`No theme named ${name}. Name dark or light, or neither for both, and bot-chat for that picture alone.`);
 }
@@ -93,20 +93,34 @@ const hideCursorMarks = `(() => {
 // Where the pictures of the theme being captured go
 let outDir;
 
-async function shoot(page, name) {
+// Where it hovers nothing
+const parkPointer = (page) =>
+  page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: width / 2, y: height - 2 });
+
+async function shoot(page, name, { withoutChatTab = false } = {}) {
   await page.evaluate(hideCursorMarks);
-  // Park the pointer where it hovers nothing
-  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: width / 2, y: height - 2 });
+  if (withoutChatTab) await placeChatTab(page, false);
+  await parkPointer(page);
   await page.sleep(1200);
-  const path = join(outDir, `${name}.png`);
-  await page.screenshot(path);
-  console.log(`  ${name}.png`);
+  // One that opened since the group began
+  if (await page.evaluate(`!!(${elementWithText("Later")} ?? ${elementWithText("Got it")})`)) {
+    await closePrompts(page, 1000);
+    await parkPointer(page);
+    await page.sleep(500);
+  }
+  // Before the file is written, so a late picture does not replace a good one
+  const taken = Date.now() - agesSetAt;
+  if (!name.startsWith("settings-") && taken > AGES_HOLD) {
+    throw new Error(`${name}.png was taken ${Math.round(taken / 1000)} s after its ages were set, so they may be off. Run it again.`);
+  }
+  await page.screenshot(join(outDir, `${name}.png`));
+  console.log(`  ${name}.png, ${Math.round(taken / 1000)} s after its ages were set`);
 }
 
 async function shootFile(page, name, file) {
   orca("file", "open", file, "--worktree", worktree, "--focus");
   await page.waitFor(`document.body.innerText.includes(${JSON.stringify(file.split("/").pop())})`, file);
-  await shoot(page, name);
+  await shoot(page, name, { withoutChatTab: true });
 }
 
 // Orca may scroll a diff to a change, some time after it opens. Both themes' pictures start at the
@@ -189,7 +203,7 @@ async function shootCover(page) {
   // The split is half and half; give the code more of the height
   const handle = await page.centerOf(`document.querySelector(".tab-group-split-resize-handle.is-horizontal")`);
   await page.drag(handle, { x: handle.x, y: Math.round(height * 0.66) });
-  await shoot(page, "cover");
+  await shoot(page, "cover", { withoutChatTab: true });
 }
 
 // A chat with an agent. The agent is scripts/fake-claude.mjs, under the name Orca starts Claude
@@ -206,13 +220,40 @@ function machineNames() {
   return names;
 }
 
+// Asked while the sample data is made: the chat keeps the open workspace's card awake, so the card
+// looks the same in every picture. A workspace with no chat and no terminal is dimmed, with a moon.
+async function askInHarbor(times) {
+  times.begin(HARBOR_CHAT_AGE);
+  orca("agent", "launch", "--agent", "claude", "--surface", "chat", "--worktree", worktree, "--prompt", chatQuestion);
+  await waitForAgent(orca("worktree", "show", "--worktree", worktree).worktree.id);
+}
+
+const chatSlot = `document.querySelector('[data-tab-strip-slot^="structured-agent-session"]')`;
+
+// The chat's tab is in the tab bar only in its own picture. It is moved to the end first: Orca
+// draws the lines between tabs by their order, whether one is hidden or not. New tabs open after it.
+async function placeChatTab(page, shown) {
+  await page.waitFor(`!!(${chatSlot})`, "the chat's tab");
+  await page.evaluate(`${chatSlot}.style.display = ""`);
+  const isLast = `!${chatSlot}.nextElementSibling`;
+  if (!(await page.evaluate(isLast))) {
+    const from = await page.centerOf(chatSlot);
+    const end = await page.evaluate(`${chatSlot}.parentElement.lastElementChild.getBoundingClientRect().right`);
+    await page.drag(from, { x: end - 10, y: from.y });
+    await page.waitFor(isLast, "the chat's tab at the end of the tab bar", 3000);
+    // The tabs slide into place
+    await page.sleep(300);
+  }
+  if (!shown) await page.evaluate(`${chatSlot}.style.display = "none"`);
+}
+
 async function shootChat(page) {
   // The cover's terminal, and the split it is in, would take the lower third
   await tabMenu(page, tabNamed("zsh"), "Close");
-  orca("agent", "launch", "--agent", "claude", "--surface", "chat", "--worktree", worktree, "--prompt", chatQuestion, "--focus");
+  await placeChatTab(page, true);
+  await page.clickOn(chatSlot, "the chat's tab");
   await page.waitFor(`document.body.innerText.includes("for the rest")`, "the reply in the chat");
-  await page.sleep(4000);
-  await closePrompts(page, 10000);
+  await page.waitFor(`[...document.querySelectorAll("svg")].some((svg) => svg.textContent.includes("Book it"))`, "the chart in the chat");
   await hideMachineName(page);
   await shoot(page, "chat");
 }
@@ -251,8 +292,14 @@ async function hideMachineName(page) {
 
 // ---- The chat with a bot, among the bots and projects of an invented team (sample-bots.mjs) ----
 
-// Where the sidebar's bots end and its projects begin
-const botsEnd = 630;
+// The two ways the pictures divide the left sidebar: where its bots end and its projects begin, and
+// whether harbor's own checkout has a card. The bot chat has room for every bot. The others have
+// harbor's checkout open, and give its card the room of the last bot's chats.
+const BOT_CHAT_SIDEBAR = { botsEnd: 630, showMain: false };
+const HARBOR_SIDEBAR = { botsEnd: 566, showMain: true };
+
+// When the ages in the second Orca were last set
+let agesSetAt;
 
 // A call to the second Orca's runtime through its own window, for what its CLI has no command for
 async function rpc(page, method, params) {
@@ -273,6 +320,10 @@ async function checkSecondOrca(page) {
 const projectsDir = join(workDir, "projects");
 
 async function addProjects(page, times) {
+  workspaceAges.clear();
+  quietWorkspaces.length = 0;
+  const harbor = orca("worktree", "show", "--worktree", worktree).worktree;
+  workspaceAges.set(harbor.id, HARBOR_CHAT_AGE);
   await rm(projectsDir, { recursive: true, force: true });
   for (const { name, workspaces } of PROJECTS) {
     let path = projectDir;
@@ -292,10 +343,23 @@ async function addProjects(page, times) {
         orca("agent", "launch", "--agent", "claude", "--surface", "chat", "--worktree", selector, "--prompt", agent);
         await waitForAgent(created.worktree.id);
       }
-      // Orca's store of workspaces is checksummed, but its window may set when one was last active
-      const updates = { lastActivityAt: Date.now() - age, sortOrder: Date.now() - age };
-      await page.evaluate(`window.api.worktrees.updateMeta(${JSON.stringify({ worktreeId: created.worktree.id, updates })})`);
+      workspaceAges.set(created.worktree.id, age);
+      if (!agent) quietWorkspaces.push(selector);
     }
+    // Orca can hide a checkout that is on no branch, and so these projects' own beside harbor's
+    if (name !== "harbor") gitIn(path, "checkout", "-q", "--detach");
+  }
+}
+
+const workspaceAges = new Map();
+// Those with no agent
+const quietWorkspaces = [];
+
+// Orca's store of workspaces is checksummed, but its window may set when one was last active
+async function setWorkspaceAges(page) {
+  for (const [worktreeId, age] of workspaceAges) {
+    const updates = { lastActivityAt: Date.now() - age, sortOrder: Date.now() - age };
+    await page.evaluate(`window.api.worktrees.updateMeta(${JSON.stringify({ worktreeId, updates })})`);
   }
 }
 
@@ -397,48 +461,75 @@ async function lookAt(page, botId, chatIds) {
 const homeSection = (name) =>
   `[...document.querySelectorAll("h3")].find((element) => element.textContent.trim() === ${JSON.stringify(name)})`;
 
-// Returns the window it ends with: Orca is restarted on the way
-async function shootBotChat(page) {
+// Makes the bots, the projects and the chats every picture's sidebar shows. Returns when each of
+// them is from, and the chats of the bot in the bot chat picture.
+async function makeSampleData(page) {
   await checkSecondOrca(page);
   // The home folder, which is hidden but counted under the projects
   for (const repo of orca("repo", "list").repos) {
     if (repo.path !== projectDir) await page.evaluate(`window.api.repos.removeForHost({ repoId: ${JSON.stringify(repo.id)}, hostId: "local" })`);
   }
-  await page.evaluate(`window.api.ui.set({ hideDefaultBranchWorkspace: true, alwaysShowDefaultBranchWorkspace: false })`);
   const times = timeline();
+  await askInHarbor(times);
   await addProjects(page, times);
-
-  // The newest bot is listed first
   let open;
+  // The newest bot is listed first
   for (const bot of [...BOTS].reverse()) open = await addBot(page, bot, times);
+  return { times, open };
+}
+
+// Restarts Orca with every age as sample-bots.mjs has it, and gives the bots the sidebar down to
+// `botsEnd`. The ages are right for AGES_HOLD from here, so each group of pictures starts with
+// this. Returns the new window.
+async function startGroup(page, times, { botsEnd, showMain }) {
+  // All read when the window opens. Orca offers to set up a project it knows how to, over the
+  // projects, until that is dismissed.
+  const ui = {
+    hideDefaultBranchWorkspace: !showMain,
+    alwaysShowDefaultBranchWorkspace: false,
+    hideDetachedHeadWorkspaces: true,
+    setupScriptPromptDismissedRepoIds: orca("repo", "list").repos.map(({ id }) => `generation-v1:local\0${id}`),
+  };
+  await page.evaluate(`window.api.ui.set(${JSON.stringify(ui)})`);
+  await setWorkspaceAges(page);
   page.close();
-  let agesSetAt;
   page = await restart((profileDir) => {
     agesSetAt = Date.now();
     times.apply(profileDir);
   });
   await checkSecondOrca(page);
+  // Terminals do not outlive a restart, and a workspace with none running is dimmed, with a moon
+  for (const workspace of quietWorkspaces) orca("terminal", "create", "--worktree", workspace);
   // The window takes a moment to list the bots, and opens no chat before
   await page.waitFor(`document.body.innerText.includes(${JSON.stringify(BOTS[0].name)})`, "the bots in the sidebar");
+  const dividerElement = `document.querySelector("[aria-label='Resize bots and projects']")`;
+  await page.waitFor(`!!(${dividerElement})`, "the divider under the bots");
+  const divider = await page.centerOf(dividerElement);
+  await page.drag(divider, { x: divider.x, y: botsEnd });
+  return page;
+}
+
+async function shootBotChat(page, open) {
   // A chat that has not been looked at since its answer has a bell on its tab
   for (const chatId of open.chatIds) await openChat(page, open.botId, chatId);
   // The last reply, so a message the stand-in did not know is not in the picture unnoticed
   await page.waitFor(`document.body.innerText.includes("found no clash")`, "the bot's last reply");
   await closePrompts(page, 1000);
-
-  // Room for every bot above the projects
-  const dividerElement = `document.querySelector("[aria-label='Resize bots and projects']")`;
-  await page.waitFor(`!!(${dividerElement})`, "the divider under the bots");
-  const divider = await page.centerOf(dividerElement);
-  await page.drag(divider, { x: divider.x, y: botsEnd });
   for (const name of ["Planned", "Closed"]) await page.clickOn(homeSection(name), name);
   // One that opened in the meantime
   await closePrompts(page, 1000);
   await hideMachineName(page);
+  // The chat opens at its end, with the first message cut off by a few pixels
+  const firstMessage = `[...document.querySelectorAll("p")].find((element) => element.innerText.startsWith(${JSON.stringify(CONVERSATION[0][0].replaceAll("*", ""))}))`;
+  await page.waitFor(`!!(${firstMessage})`, "the bot chat's first message");
+  await page.evaluate(`(() => {
+    const message = ${firstMessage};
+    let scroller = message.parentElement;
+    while (scroller && (scroller.scrollHeight <= scroller.clientHeight || getComputedStyle(scroller).overflowY === "visible")) scroller = scroller.parentElement;
+    if (!scroller) return; // All of the chat fits
+    scroller.scrollTop -= scroller.getBoundingClientRect().top + 18 - message.getBoundingClientRect().top;
+  })()`);
   await shoot(page, "bot-chat");
-  const taken = Date.now() - agesSetAt;
-  if (taken > AGES_HOLD) throw new Error(`bot-chat.png was taken ${Math.round(taken / 1000)} s after its ages were set, so they may be off. Run it again.`);
-  return page;
 }
 
 // Settings pages: cards, selects, steppers, switches and sliders. Two whose first screen shows no
@@ -467,6 +558,8 @@ async function shootSettings(page) {
 checkPlatform();
 
 async function shootSampleProject(page) {
+  orca("worktree", "activate", "--worktree", worktree);
+  await closePrompts(page, 1000);
   await shootFile(page, "typescript", "src/schedule.ts");
   await shootFile(page, "html", "src/index.html");
   await shootFile(page, "css", "src/styles.css");
@@ -478,12 +571,12 @@ async function shootSampleProject(page) {
   orca("file", "diff", "src/schedule.ts", "--worktree", worktree, "--focus");
   await page.sleep(1500);
   await scrollDiffToTop(page);
-  await shoot(page, "diff");
+  await shoot(page, "diff", { withoutChatTab: true });
 
   await writeFile(join(workDir, "terminal-demo.sh"), terminalDemo);
   openTerminal();
   await page.sleep(4000);
-  await shoot(page, "terminal");
+  await shoot(page, "terminal", { withoutChatTab: true });
   await shootCover(page);
   await shootChat(page);
   await shootSettings(page);
@@ -499,8 +592,13 @@ async function capture(variant) {
     page = await second.start(variant);
 
     console.log(`Capturing to ${outDir}`);
-    if (!botChatOnly) await shootSampleProject(page);
-    page = await shootBotChat(page);
+    const { times, open } = await makeSampleData(page);
+    page = await startGroup(page, times, BOT_CHAT_SIDEBAR);
+    await shootBotChat(page, open);
+    if (!botChatOnly) {
+      page = await startGroup(page, times, HARBOR_SIDEBAR);
+      await shootSampleProject(page);
+    }
   } catch (error) {
     // CAPTURE_KEEP exits below, before the error would be printed
     if (process.env.CAPTURE_KEEP) {
