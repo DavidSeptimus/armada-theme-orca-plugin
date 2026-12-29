@@ -162,6 +162,8 @@ const PAIRS = [
   ["--chat-bold-foreground", "--chat-user-message", TEXT_CONTRAST],
   ["--chat-muted-foreground", "--chat-canvas", TEXT_CONTRAST],
   ["--chat-muted-foreground", "--chat-code-block", TEXT_CONTRAST],
+  // Orca also checks bold text on inline code, but only in a theme without
+  // --chat-inline-code-foreground, which both themes set
   ["--chat-inline-code-foreground", "--chat-inline-code", TEXT_CONTRAST],
   // Inline code in a message of the user's
   [
@@ -228,7 +230,7 @@ const PAIRS = [
  */
 function painted(tokens, token, beneath = []) {
   const value = tokens[token];
-  const [r, g, b, alpha] = parseHex(value);
+  const [r, g, b, alpha] = Array.isArray(value) ? value : parseHex(value);
   if (alpha === 1) {
     return [r, g, b, 1];
   }
@@ -237,7 +239,8 @@ function painted(tokens, token, beneath = []) {
     throw new Error(`${token} (${value}) must be opaque`);
   }
   const [ur, ug, ub] = painted(tokens, next, rest);
-  const mix = (c, u) => Math.round(c * alpha + u * (1 - alpha));
+  // Not rounded, as Orca's check does not round
+  const mix = (c, u) => c * alpha + u * (1 - alpha);
   return [mix(r, ur), mix(g, ug), mix(b, ub), 1];
 }
 
@@ -270,16 +273,14 @@ const BORDER_MIN_ALPHA = 0.05;
 /**
  * The colors Orca mixes for its chat, which no theme sets (main.css and
  * plugin-theme-css-fallbacks.ts in stablyai/orca), at its default chat
- * contrast. The chat's background takes 5% of the text color in a dark theme.
+ * contrast, as parseHex gives them. The chat's background takes 5% of the
+ * text color in a dark theme.
  */
 function chatColors(base, tokens) {
-  const mix = (a, b, share) => {
-    const [from, into] = [parseHex(a), parseHex(b)];
-    const channel = (i) => Math.round(from[i] * share + into[i] * (1 - share));
-    return `#${[0, 1, 2].map((i) => channel(i).toString(16).padStart(2, "0")).join("")}`;
-  };
-  const text = tokens["--foreground"];
-  const canvas = mix(text, tokens["--background"], base === "dark" ? 0.05 : 0);
+  const mix = (from, into, share) =>
+    from.map((channel, i) => channel * share + into[i] * (1 - share));
+  const text = parseHex(tokens["--foreground"]);
+  const canvas = mix(text, parseHex(tokens["--background"]), base === "dark" ? 0.05 : 0);
   const colors = {
     "--chat-canvas": canvas,
     "--chat-foreground": mix(text, canvas, 0.88),
@@ -287,12 +288,12 @@ function chatColors(base, tokens) {
     "--chat-code-foreground": mix(text, canvas, 0.85),
   };
   for (const [color, source] of [
-    ["--chat-link", "--text-link"],
-    ["--chat-diff-added", "--diff-added"],
-    ["--chat-diff-removed", "--diff-removed"],
+    ["--chat-link", tokens["--text-link"]],
+    ["--chat-diff-added", tokens["--diff-added"] ?? tokens["--git-decoration-added"]],
+    ["--chat-diff-removed", tokens["--diff-removed"] ?? tokens["--git-decoration-deleted"]],
   ]) {
-    if (tokens[source]) {
-      colors[color] = mix(text, tokens[source], 0.3);
+    if (source) {
+      colors[color] = mix(text, parseHex(source), 0.3);
     }
   }
   return colors;

@@ -187,6 +187,36 @@ test("chat text is checked in Orca's colors, on the chat's own background", () =
     ],
     [
       "dark",
+      { "--chat-code-block": "#606060", [muted]: "#ffffff", ...opaqueSelection },
+      "--chat-foreground on --chat-code-block",
+    ],
+    [
+      "dark",
+      { [`${code}-foreground`]: "#858585", "--chat-user-message": "#090909" },
+      `${code}-foreground on ${code}`,
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8decac", "--chat-user-message": "#090909", [code]: "#090909", "--chat-code-block": "#090909" },
+      "--chat-selection-foreground on --chat-selection",
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8dec9c", [code]: "#090909" },
+      "--chat-selection-foreground on --chat-selection over --chat-user-message over --chat-canvas",
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8deca2", "--chat-user-message": "#090909" },
+      `--chat-selection-foreground on --chat-selection over ${code} over --chat-canvas`,
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8deca2", "--chat-code-block": "#e0e1e414", "--chat-user-message": "#090909", [code]: "#090909" },
+      "--chat-selection-foreground on --chat-selection over --chat-code-block over --chat-canvas",
+    ],
+    [
+      "dark",
       { "--chat-selection": "#4b8dec90" },
       `--chat-selection-foreground on --chat-selection over ${code} over --chat-user-message over --chat-canvas`,
     ],
@@ -194,6 +224,12 @@ test("chat text is checked in Orca's colors, on the chat's own background", () =
       "dark",
       { "--diff-added-background": "#57965c99" },
       "--chat-diff-added on --diff-added-background over --chat-canvas",
+    ],
+    // 4.47:1, but 4.5:1 with each layer rounded to whole channels
+    [
+      "dark",
+      { "--diff-added-background": "#57965c6b" },
+      "--chat-diff-added on --diff-added-background over --chat-code-block over --chat-canvas",
     ],
     [
       "dark",
@@ -217,4 +253,15 @@ test("chat text is checked in Orca's colors, on the chat's own background", () =
       pair,
     );
   }
+  // Without --diff-added Orca takes the git color
+  const { "--diff-added": _, ...noDiff } = themes.dark;
+  assert.throws(
+    checked("dark", { ...noDiff, "--diff-added-background": "#57965c99" }),
+    /--chat-diff-added on --diff-added-background over --chat-canvas is/,
+  );
+  // Muted text on a code block, which hides the chat's background
+  assert.throws(
+    checked("dark", { ...themes.dark, "--chat-code-block": "#444444" }),
+    /--chat-muted-foreground on --chat-code-block is/,
+  );
 });
