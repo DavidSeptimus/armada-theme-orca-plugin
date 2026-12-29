@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { compactTokenColors } from "./build-theme.mjs";
+import { checkedTokens, compactTokenColors } from "./build-theme.mjs";
 
 const rule = (scope, foreground) => ({ scope, settings: { foreground } });
 
@@ -118,5 +119,39 @@ test("a language with fewer than three selectors ranks below the listed language
   assert.deepEqual(
     kept,
     all.filter((scope) => !haskell.includes(scope)),
+  );
+});
+
+const themeTokens = (file) =>
+  JSON.parse(readFileSync(new URL(`../themes/${file}.json`, import.meta.url), "utf8")).tokens;
+const checked = (base, tokens) => () => checkedTokens("Test", base, tokens);
+
+test("a chat link is checked in the color Orca mixes for it, on the chat's own background", () => {
+  const dark = themeTokens("armada");
+  const bubble = (alpha) => ({ ...dark, "--chat-user-message": `#e0e1e4${alpha}` });
+  // 10%: the unmixed link color is under 4.5:1 on inline code in the bubble
+  assert.doesNotThrow(checked("dark", bubble("1a")));
+  // 14%: too low on the chat's background, though not on --background
+  assert.throws(
+    checked("dark", bubble("24")),
+    /--chat-link on --chat-inline-code over --chat-user-message over --chat-canvas is/,
+  );
+  // A bubble too light for the link itself, with no inline code
+  const { "--chat-inline-code": _, ...noCode } = bubble("40");
+  assert.throws(checked("dark", noCode), /--chat-link on --chat-user-message over --chat-canvas is/);
+});
+
+test("a link outside the chat is still checked in its own color", () => {
+  // Its chat mix is readable; the color itself is not, on the editor
+  const tokens = { ...themeTokens("armada"), "--text-link": "#3a72c4" };
+  assert.throws(checked("dark", tokens), /--text-link on --editor-surface is/);
+});
+
+test("a chat link is checked on an opaque bubble in a light theme", () => {
+  const light = themeTokens("armada-light");
+  assert.doesNotThrow(checked("light", light));
+  assert.throws(
+    checked("light", { ...light, "--chat-user-message": "#a0a0a0" }),
+    /--chat-link on --chat-user-message over --chat-canvas is/,
   );
 });
