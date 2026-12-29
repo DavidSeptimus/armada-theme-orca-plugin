@@ -28,7 +28,9 @@
 //   colors as types, and `Self`, which it colors as a keyword. Its
 //   `keyword.rust` holds `self` and `Some` with the keywords.
 // - Python's tree-sitter names fold functions, methods and classes into
-//   `type.python`, and properties into `variable.python`.
+//   `type.python`, and properties into `variable.python`. Its
+//   `keyword.flow.python` holds the flow keywords, which Armada makes italic,
+//   and `lambda`, which it doesn't.
 
 /**
  * @type {{ language: string, token: string, as: string, why: string }[]}
@@ -104,5 +106,11 @@ export const monacoTokens = [
     token: "variable.predefined.python",
     as: "variable.language.special.self.python",
     why: "`self` and `cls` in the self-reference color (tree-sitter's variable.special)",
+  },
+  {
+    language: "python",
+    token: "variable.parameter.python",
+    as: "variable.parameter.function.language.python",
+    why: "a parameter upright, where Armada's base parameter is italic",
   },
 ];

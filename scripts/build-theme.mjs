@@ -486,7 +486,7 @@ const MONACO_TOKEN_SCOPES = {
 // (themes.js in monaco-editor 0.55.1, which Orca 1.4.326 pins). Orca's theme
 // inherits them, so where the theme sets no rule for a name, one of these
 // paints it in Monaco's color.
-const MONACO_BASE_TOKENS = {
+export const MONACO_BASE_TOKENS = {
   light: [
     "annotation", "attribute.name", "attribute.value", "attribute.value.html",
     "attribute.value.number", "attribute.value.unit", "attribute.value.xml", "comment",
@@ -518,7 +518,7 @@ const MONACO_BASE_TOKENS = {
  * Where only Monaco's own theme has a rule, the foreground is
  * `monaco:<name>`, Monaco's color.
  */
-function orcaMonacoStyle(kept, name, baseTokens) {
+export function orcaMonacoStyle(kept, name, baseTokens) {
   const ruleFor = (token) => {
     const fromSelector = kept.has(token) ? resolveStyle(kept, token) : {};
     const fromOrca = {};

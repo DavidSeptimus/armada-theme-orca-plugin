@@ -12,7 +12,8 @@
   Armada's own colors for TypeScript, TSX, JavaScript and JSX, which Orca's editor reads for those
   languages, and a few colors named for the tokens of Orca's other languages. Before, the theme
   file kept Tachi Code's rules in the order they came until it was full.
-- Python: `self` and `cls` are coral in Armada and mauve in Armada Light, no longer Orca's blue.
+- Python: `self` and `cls` are coral in Armada and mauve in Armada Light, no longer the text
+  color. Armada: a parameter is upright, no longer italic.
 - In a Markdown file's source, inline code is pink in Armada and green in Armada Light, no longer
   Orca's own orange and red. A component in a JSX or TSX code block there is orange in Armada
   and brown in Armada Light.
