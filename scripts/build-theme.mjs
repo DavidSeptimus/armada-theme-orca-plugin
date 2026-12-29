@@ -147,21 +147,28 @@ const PAIRS = [
   // A hovered inactive tab takes the active tab's text color
   ["--tab-active-foreground", "--tab-inactive", TEXT_CONTRAST],
   ["--foreground", "--chat-user-message", TEXT_CONTRAST],
-  // Links in a message of the user's. Orca drops the bubble over this one.
-  ["--text-link", "--chat-user-message", TEXT_CONTRAST],
+  // Links in the chat, on what Orca paints there (see chatColors). Orca
+  // drops the bubble over the first, and the inline code over the others.
+  ["--chat-link", "--chat-user-message", TEXT_CONTRAST, ["--chat-canvas"]],
+  ["--chat-link", "--chat-inline-code", TEXT_CONTRAST, ["--chat-canvas"]],
+  [
+    "--chat-link",
+    "--chat-inline-code",
+    TEXT_CONTRAST,
+    ["--chat-user-message", "--chat-canvas"],
+  ],
   ["--chat-bold-foreground", "--background", TEXT_CONTRAST],
   ["--chat-bold-foreground", "--chat-user-message", TEXT_CONTRAST],
   ["--chat-muted-foreground", "--background", TEXT_CONTRAST],
   ["--chat-muted-foreground", "--chat-code-block", TEXT_CONTRAST],
   ["--chat-inline-code-foreground", "--chat-inline-code", TEXT_CONTRAST],
-  ["--text-link", "--chat-inline-code", TEXT_CONTRAST],
   // Inline code in a message of the user's
-  ...["--chat-inline-code-foreground", "--text-link"].map((text) => [
-    text,
+  [
+    "--chat-inline-code-foreground",
     "--chat-inline-code",
     TEXT_CONTRAST,
     ["--chat-user-message", "--background"],
-  ]),
+  ],
   ["--foreground", "--chat-code-block", TEXT_CONTRAST],
   ["--text-link", "--editor-surface", TEXT_CONTRAST],
   ["--foreground", "--editor-selection", TEXT_CONTRAST],
@@ -248,8 +255,32 @@ const BORDERS = [
   "--worktree-sidebar-section-divider",
 ];
 const BORDER_MIN_ALPHA = 0.05;
-/** The app tokens in lower case, checked. Throws on a pair Orca would drop. */
-function checkedTokens(name, appTokens) {
+
+/**
+ * Two colors Orca mixes for its chat, which no theme sets (--chat-link and
+ * --chat-canvas in main.css in stablyai/orca). A link takes 30% of the text
+ * color, and the chat's background takes 5% of it in a dark theme.
+ */
+function chatColors(base, tokens) {
+  const mix = (a, b, share) => {
+    const [from, into] = [parseHex(a), parseHex(b)];
+    const channel = (i) => Math.round(from[i] * share + into[i] * (1 - share));
+    return `#${[0, 1, 2].map((i) => channel(i).toString(16).padStart(2, "0")).join("")}`;
+  };
+  const text = tokens["--foreground"];
+  return {
+    ...(tokens["--text-link"] && {
+      "--chat-link": mix(text, tokens["--text-link"], 0.3),
+    }),
+    "--chat-canvas": mix(text, tokens["--background"], base === "dark" ? 0.05 : 0),
+  };
+}
+
+/**
+ * The app tokens of a theme for `base` ("dark" or "light") in lower case,
+ * checked. Throws on a pair Orca would drop.
+ */
+export function checkedTokens(name, base, appTokens) {
   const tokens = Object.fromEntries(
     Object.entries(appTokens).map(([token, value]) => [
       token,
@@ -264,18 +295,19 @@ function checkedTokens(name, appTokens) {
       throw new Error(`${name}: ${error.message}`);
     }
   }
+  const colors = { ...tokens, ...chatColors(base, tokens) };
   for (const [text, surface, floor, beneath = []] of PAIRS) {
-    if (![text, surface, ...beneath].every((token) => tokens[token])) {
+    if (![text, surface, ...beneath].every((token) => colors[token])) {
       continue;
     }
-    // An opaque surface hides what is beneath it, so the pair without
-    // `beneath` has already checked it
-    if (beneath.length > 0 && parseHex(tokens[surface])[3] === 1) {
+    // An opaque surface hides another one beneath it, so the pair without
+    // that one has already checked it
+    if (beneath.length > 1 && parseHex(tokens[surface])[3] === 1) {
       continue;
     }
     const ratio = contrast(
-      painted(tokens, text),
-      painted(tokens, surface, beneath),
+      painted(colors, text),
+      painted(colors, surface, beneath),
     );
     if (ratio < floor) {
       const where = beneath.map((token) => ` over ${token}`).join("");
@@ -659,7 +691,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
       return colors[name];
     },
   });
-  const tokens = checkedTokens(theme.displayName, appTokens(named));
+  const tokens = checkedTokens(theme.displayName, theme.type, appTokens(named));
   const orcaTokenColors = tokenColors(named);
 
   const serialize = (tokenColors) =>
@@ -717,7 +749,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   };
 }
 
-// Run, not imported: the tests import compactTokenColors
+// Run, not imported: the tests import functions from here
 if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))

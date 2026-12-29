@@ -139,15 +139,17 @@ export const appTokens = (colors) => ({
   "--split-divider": colors.neutral40,
   "--split-divider-hover": colors.blue90,
 
-  "--chat-user-message": colors.lightTint5,
+  // As strong as in Orca's own dark theme. From Orca 1.4.325 the bubble has no
+  // outline, so this fill alone marks it.
+  "--chat-user-message": colors.lightTint10,
   "--chat-bold-foreground": colors.white,
   "--chat-muted-foreground": colors.neutral120,
   "--chat-inline-code": colors.lightTint8,
   "--chat-inline-code-foreground": colors.neutral140,
   "--chat-code-block": colors.neutral20,
-  // The blue110 of Tachi Code's links. It is 4.5:1 on the inline code tint
-  // only because --background is this dark, and Orca drops the user's message
-  // bubble when it is under 4.5:1 on that.
+  // The blue110 of Tachi Code's links. In the chat Orca mixes 30% of the text
+  // color into it. That mix must stay at 4.5:1 on inline code in a message of
+  // the user's, or Orca drops the inline code's fill.
   "--text-link": colors.blue110,
   // Translucent, so find matches show through: blue60 as a tint on the editor
   "--editor-selection": colors.blueTint50,

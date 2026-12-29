@@ -4,6 +4,8 @@
 
 - The plugin's page shows a chat with a bot, beside its tasks and a list of bots and projects, in
   place of the Python file.
+- Armada: your own messages in the chat have a stronger fill, 10% (`#E0E1E41A`), up from 5%, as
+  in Orca's own dark theme. Orca 1.4.325 took the outline off them, so the fill alone marks them.
 
 ## 1.5.0 (2026-12-26)
 
