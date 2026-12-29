@@ -1,125 +1,339 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkedTokens, compactTokenColors } from "./build-theme.mjs";
+import { baseForTheme, checkedTokens, composeTokenColors } from "./build-theme.mjs";
+import { appTokens } from "../src/app-tokens.mjs";
+import { appTokens as lightAppTokens } from "../src/app-tokens-light.mjs";
+import { baseScopes } from "../src/syntax-base.mjs";
+import { languages } from "../src/syntax-languages.mjs";
+import { monacoTokens } from "../src/monaco-tokens.mjs";
 
-const rule = (scope, foreground) => ({ scope, settings: { foreground } });
+const rule = (scope, foreground, fontStyle) => ({
+  scope,
+  settings: { foreground, ...(fontStyle !== undefined ? { fontStyle } : {}) },
+});
 
-const keptScopes = (tokenColors, fits) =>
-  compactTokenColors(tokenColors, new Set(), "#1e1e1e", "#e0e1e4", fits)
-    .rules.flatMap((r) => r.scope)
-    .sort();
+const THEME = [
+  rule("comment", "#909194"),
+  rule("keyword", "#82d2ce"),
+  rule("entity.name.type", "#87c3ff"),
+  rule("variable", "#e0e1e4"),
+  rule("variable.other.property", "#af9cff"),
+  // Go: the same blue as the base, and a field color of its own
+  rule("entity.name.type.go", "#87c3ff"),
+  rule("variable.other.property.go", "#ebc88d"),
+  // Rust: one rule
+  rule("entity.name.function.macro.rust", "#a8cc7c"),
+];
+const BASE = [
+  { scope: "comment" },
+  { scope: "keyword" },
+  { scope: "entity.name.type" },
+  { scope: "variable" },
+  { scope: "variable.other.property" },
+];
+const GO = { id: "go", priority: 1, suffixes: ["go"] };
+const RUST = { id: "rust", priority: 2, suffixes: ["rust"] };
 
-test("a `.begin`/`.end` scope that names no language is kept with the shared scopes", () => {
-  const delimiters = [
-    "punctuation.section.embedded.begin",
-    "punctuation.section.embedded.end",
-    "punctuation.definition.string.begin",
-    "punctuation.definition.string.end",
-    "keyword.other.template.begin",
-    "keyword.other.template.end",
-  ];
-  // Clojure is not in LANGUAGE_ORDER, so its tier comes after every listed one
-  const clojure = [
-    "entity.global.clojure",
-    "meta.symbol.clojure",
-    "constant.keyword.clojure",
-  ];
+const compose = (options) =>
+  composeTokenColors({
+    tokenColors: THEME,
+    orcaScopes: new Set(),
+    base: BASE,
+    languages: [GO, RUST],
+    editorBackground: "#18191b",
+    editorForeground: "#e0e1e4",
+    size: (rules) => JSON.stringify(rules).length,
+    maxBytes: Infinity,
+    ...options,
+  });
+
+const scopes = (rules) => rules.flatMap((r) => r.scope).sort();
+const styleOf = (rules, scope) => rules.find((r) => r.scope.includes(scope))?.settings;
+
+test("the build fails, rather than drop a language, when the file is over the limit", () => {
+  const { report } = compose();
+  const total = report.layers.at(-1).total;
+  assert.doesNotThrow(() => compose({ maxBytes: total }));
+  assert.throws(
+    () => compose({ maxBytes: total - 1 }),
+    (error) => {
+      assert.match(error.message, new RegExp(`need ${total} of ${total - 1} bytes`));
+      // Every layer is named with what it costs, the last language too
+      for (const name of ["Orca", "base", "go", "rust", "Monaco"]) {
+        assert.match(error.message, new RegExp(`\\n  ${name} \\+\\d+`));
+      }
+      return true;
+    },
+  );
+});
+
+test("each layer's bytes are what it adds to the file", () => {
+  const { rules, report } = compose();
+  const empty = JSON.stringify([]).length;
+  const sum = report.layers.reduce((bytes, layer) => bytes + layer.bytes, empty);
+  assert.equal(sum, JSON.stringify(rules).length);
+  assert.equal(report.layers.at(-1).total, JSON.stringify(rules).length);
+});
+
+test("an overlay holds only what differs from the base", () => {
+  const { rules, report } = compose();
+  // Go's type color is the base's, so only its field color is kept
+  assert.ok(!scopes(rules).includes("entity.name.type.go"));
+  assert.deepEqual(styleOf(rules, "variable.other.property.go"), { foreground: "#ebc88d" });
+  assert.deepEqual(
+    report.layers.map(({ name, selectors }) => [name, selectors]),
+    [
+      ["Orca", 0],
+      ["base", 5],
+      ["go", 1],
+      ["rust", 1],
+      ["Monaco", 0],
+    ],
+  );
+});
+
+test("no overlay selector of the real lists repeats what the base gives it", () => {
+  // A theme where every language rule repeats the base: no overlay keeps any
   const tokenColors = [
     rule("comment", "#909194"),
-    rule("string", "#a8cc7c"),
-    rule("punctuation", "#e0e1e4"),
-    rule(delimiters, "#82d2ce"),
-    // `begin` and `end` sit inside a PHP scope, before its language
-    rule(
-      [
-        "punctuation.definition.parameters.begin.bracket.round.php",
-        "punctuation.definition.parameters.end.bracket.round.php",
-      ],
-      "#e09b70",
-    ),
-    rule(clojure, "#af9cff"),
+    rule("string", "#e394dc"),
+    rule("keyword", "#82d2ce"),
+    ...languages.map(({ suffixes }) => rule(`string.quoted.${suffixes[0]}`, "#e394dc")),
+    ...languages.map(({ suffixes }) => rule(`keyword.control.${suffixes[0]}`, "#82d2ce")),
   ];
-  // Room for every scope but Clojure's
-  const all = keptScopes(tokenColors, () => true);
-  const budget = all.length - clojure.length;
-  const kept = keptScopes(
+  const { report } = composeTokenColors({
     tokenColors,
-    (rules) => rules.flatMap((r) => r.scope).length <= budget,
-  );
-
-  for (const scope of delimiters) {
-    assert.ok(kept.includes(scope), `${scope} is kept`);
+    orcaScopes: new Set(),
+    base: baseScopes.filter(({ scope }) => ["comment", "string", "keyword"].includes(scope)),
+    languages,
+    editorBackground: "#18191b",
+    editorForeground: "#e0e1e4",
+    size: (rules) => JSON.stringify(rules).length,
+    maxBytes: Infinity,
+  });
+  for (const layer of report.layers.slice(2)) {
+    assert.equal(layer.selectors, 0, `${layer.name} repeats the base`);
+    assert.equal(layer.bytes, 0, `${layer.name} costs bytes`);
   }
-  // Clojure is still a language: its tier, and only it, is cut
-  assert.deepEqual(
-    kept,
-    all.filter((scope) => !clojure.includes(scope)),
+});
+
+test("a language rule the base would resolve differently is kept, with its whole style", () => {
+  const { rules } = compose({
+    tokenColors: [...THEME, rule("variable.parameter", "#e0e1e4", "italic"), rule("variable.parameter.go", undefined, "")],
+    base: [...BASE, { scope: "variable.parameter" }],
+  });
+  // The explicit "" undoes the base's italic, as Orca reads it
+  assert.deepEqual(styleOf(rules, "variable.parameter.go"), {
+    foreground: "#e0e1e4",
+    fontStyle: "",
+  });
+});
+
+test("a base scope can take a palette color in place of a token rule", () => {
+  // Under 3:1 on the editor, so the color moves as every other code color does
+  const { rules, report } = compose({
+    tokenColors: [...THEME, rule("markup.inserted.diff", "#e394dc")],
+    base: [
+      ...BASE,
+      { scope: "markup.inserted", color: "#69B090" },
+      { scope: "markup.deleted", color: "#3a1f24" },
+    ],
+  });
+  assert.deepEqual(styleOf(rules, "markup.inserted"), { foreground: "#69b090" });
+  assert.notEqual(styleOf(rules, "markup.deleted").foreground, "#3a1f24");
+  assert.match(report.lowContrast.join("\n"), /^markup\.deleted #3a1f24 -> #/m);
+});
+
+test("a palette color for a scope the theme styles itself fails the build", () => {
+  assert.throws(
+    () =>
+      compose({
+        tokenColors: [...THEME, rule("markup.inserted", "#e394dc")],
+        base: [...BASE, { scope: "markup.inserted", color: "#69B090" }],
+      }),
+    /The base scope markup.inserted names a palette color, but the theme now styles it itself/,
   );
 });
 
-test("a word seen before another segment only in a redundant selector is still no language", () => {
-  const properties = [
-    "support.variable.property",
-    "variable.other.property",
-    "variable.object.property",
-  ];
-  const clojure = [
-    "entity.global.clojure",
-    "meta.symbol.clojure",
-    "constant.keyword.clojure",
-  ];
-  const tokenColors = [
-    rule("comment", "#909194"),
-    rule("variable", "#e0e1e4"),
-    rule(properties, "#af9cff"),
-    // The one place `property` comes before another segment. Its color is
-    // its parent's, so the build drops it as redundant.
-    rule("support.variable.property.process", "#af9cff"),
-    rule(clojure, "#ebc88d"),
-  ];
-  const all = keptScopes(tokenColors, () => true);
-  assert.ok(!all.includes("support.variable.property.process"), "the inner selector is dropped");
-  const budget = all.length - clojure.length;
-  const kept = keptScopes(
-    tokenColors,
-    (rules) => rules.flatMap((r) => r.scope).length <= budget,
-  );
+test("each theme's diff colors are its own palette's, the ones of its diff tokens", () => {
+  // A palette that answers a color's name with the name
+  const names = new Proxy({}, { get: (_, name) => name });
+  for (const [type, tokens] of [
+    ["dark", appTokens(names)],
+    ["light", lightAppTokens(names)],
+  ]) {
+    const base = baseForTheme(baseScopes, names, type);
+    const colorOf = (scope) => base.find((entry) => entry.scope === scope)?.color;
+    assert.equal(colorOf("markup.inserted"), tokens["--diff-added"], `${type} added`);
+    assert.equal(colorOf("markup.deleted"), tokens["--diff-removed"], `${type} removed`);
+  }
+});
 
-  assert.deepEqual(
-    kept,
-    all.filter((scope) => !clojure.includes(scope)),
+test("a base scope can take its style from the scope its `as` names", () => {
+  const { rules } = compose({
+    tokenColors: [...THEME, rule("markup.inline.raw.markdown", "#e394dc")],
+    base: [...BASE, { scope: "markup.inline.raw", as: "markup.inline.raw.markdown" }],
+  });
+  assert.deepEqual(styleOf(rules, "markup.inline.raw"), { foreground: "#e394dc" });
+});
+
+test("a base scope the theme doesn't style fails the build", () => {
+  assert.throws(
+    () => compose({ base: [...BASE, { scope: "markup.quote" }] }),
+    /The base scope markup.quote has no style in the theme/,
   );
 });
 
-test("a language with fewer than three selectors ranks below the listed languages", () => {
-  const kotlin = [
-    "entity.name.function.kotlin",
-    "meta.annotation.kotlin",
-    "variable.language.this.kotlin",
-  ];
-  // Haskell ends only two selectors, too few to be found by count: only its
-  // name in src/grammar-names.mjs marks them as Haskell's
-  const haskell = ["storage.type.haskell", "variable.other.generic-type.haskell"];
-  const tokenColors = [
-    rule("comment", "#909194"),
-    rule("punctuation", "#e0e1e4"),
-    rule("punctuation.section.embedded", "#82d2ce"),
-    rule(kotlin, "#a8cc7c"),
-    rule(haskell, "#e09b70"),
-  ];
-  // Room for every scope but Haskell's
-  const all = keptScopes(tokenColors, () => true);
-  const budget = all.length - haskell.length;
-  const kept = keptScopes(
-    tokenColors,
-    (rules) => rules.flatMap((r) => r.scope).length <= budget,
+test("a scope Orca reads that the base leaves out fails the build", () => {
+  assert.throws(
+    () => compose({ base: BASE.filter(({ scope }) => scope !== "keyword") }),
+    /Orca reads keyword, /,
   );
+});
 
+test("a color under 3:1 on the editor moves toward the editor text", () => {
+  const { rules, report } = compose({
+    tokenColors: [...THEME, rule("punctuation.definition.tag", "#555558")],
+    base: [...BASE, { scope: "punctuation.definition.tag" }],
+  });
+  assert.deepEqual(styleOf(rules, "punctuation.definition.tag"), { foreground: "#666669" });
+  assert.deepEqual(report.lowContrast, ["punctuation.definition.tag #555558 -> #666669"]);
+});
+
+test("the languages are listed in order of priority, each once", () => {
   assert.deepEqual(
-    kept,
-    all.filter((scope) => !haskell.includes(scope)),
+    languages.map(({ priority }) => priority),
+    languages.map((_, index) => index + 1),
   );
+  const suffixes = languages.flatMap(({ suffixes }) => suffixes);
+  assert.equal(new Set(suffixes).size, suffixes.length);
+});
+
+// The Monaco layer
+const KOTLIN_TYPE = {
+  language: "kotlin",
+  token: "type.identifier.kt",
+  as: "entity.name.type.kotlin",
+};
+const PYTHON_SELF = {
+  language: "python",
+  token: "variable.predefined.python",
+  as: "variable.language.special.self.python",
+};
+const MONACO_THEME = [
+  ...THEME,
+  rule("entity.name.type.kotlin", "#87c3ff"),
+  rule("variable.language.special.self.python", "#cc7c8a"),
+];
+
+test("a Monaco entry is written only where Orca would paint the token another way", () => {
+  const { rules, report } = compose({
+    tokenColors: MONACO_THEME,
+    monaco: [KOTLIN_TYPE, PYTHON_SELF],
+  });
+  // Orca's rule for `type` paints a Kotlin type the base's blue already
+  assert.ok(!scopes(rules).includes("type.identifier.kt"));
+  assert.deepEqual(report.monacoCovered, ["type.identifier.kt"]);
+  // `self` would take Monaco's own variable.predefined color
+  assert.deepEqual(styleOf(rules, "variable.predefined.python"), { foreground: "#cc7c8a" });
+  assert.deepEqual(report.layers.at(-1), {
+    name: "Monaco",
+    selectors: 1,
+    bytes: report.layers.at(-1).total - report.layers.at(-2).total,
+    total: JSON.stringify(rules).length,
+  });
+});
+
+test("a Monaco entry the theme would color through a selector of its own is written", () => {
+  // The base's `keyword` is cyan; Armada's Kotlin `null` is a literal's yellow
+  const { rules, report } = compose({
+    tokenColors: [...MONACO_THEME, rule("constant.language.null.kotlin", "#ebc88d")],
+    monaco: [{ language: "kotlin", token: "keyword.null.kt", as: "constant.language.null.kotlin" }],
+  });
+  assert.deepEqual(styleOf(rules, "keyword.null.kt"), { foreground: "#ebc88d" });
+  assert.deepEqual(report.monacoCovered, []);
+});
+
+test("a Monaco entry Orca colors through a rule of its own for that name is covered", () => {
+  // Orca writes string.key.json's rule itself, through support.type.property-name
+  const { rules, report } = compose({
+    tokenColors: [...MONACO_THEME, rule("support.type.property-name", "#af9cff"), rule("string.key.json", "#af9cff")],
+    base: [...BASE, { scope: "support.type.property-name" }],
+    monaco: [{ language: "json", token: "string.key.json", as: "string.key.json" }],
+  });
+  assert.ok(!scopes(rules).includes("string.key.json"));
+  assert.deepEqual(report.monacoCovered, ["string.key.json"]);
+});
+
+test("a Monaco entry with no font style undoes one it would take from above", () => {
+  // The base's parameter is italic. The style the entry takes comes from a
+  // selector with no font style anywhere above it in the theme.
+  const { rules } = compose({
+    tokenColors: [
+      ...MONACO_THEME,
+      rule("variable.parameter", "#e0e1e4", "italic"),
+      rule("support.variable.python", "#a8cc7c"),
+    ],
+    base: [...BASE, { scope: "variable.parameter" }],
+    monaco: [{ language: "python", token: "variable.parameter.python", as: "support.variable.python" }],
+  });
+  assert.deepEqual(styleOf(rules, "variable.parameter.python"), { foreground: "#a8cc7c", fontStyle: "" });
+});
+
+test("a Monaco entry must be a simple selector under a name Orca colors, with a style", () => {
+  for (const token of ["keyword true.java", "keyword.true.java,keyword", "entity.name.type.kt", "keyword"]) {
+    assert.throws(
+      () => compose({ tokenColors: MONACO_THEME, monaco: [{ ...KOTLIN_TYPE, token }] }),
+      /is not a simple selector under a Monaco name Orca colors/,
+      token,
+    );
+  }
+  assert.throws(
+    () => compose({ tokenColors: MONACO_THEME, monaco: [{ ...KOTLIN_TYPE, as: "storage.type.kotlin" }] }),
+    /takes storage.type.kotlin, which the theme doesn't style itself/,
+  );
+});
+
+test("the Monaco layer's source covers Java and Kotlin, each entry under its language's Monaco name", () => {
+  // The source list only: an entry the base already paints writes nothing
+  // Monaco's tokenPostfix for each language, and Orca's for Python's tree-sitter
+  const postfix = { java: ".java", kotlin: ".kt", go: ".go", rust: ".rust", python: ".python" };
+  for (const required of ["java", "kotlin"]) {
+    assert.ok(
+      monacoTokens.some(({ language }) => language === required),
+      `the Monaco layer has no ${required} entry`,
+    );
+  }
+  for (const { language, token, as, why } of monacoTokens) {
+    assert.ok(token.endsWith(postfix[language]), `${token} is not a ${language} name`);
+    assert.ok(as && why, `${token} names its scope and why`);
+  }
+  assert.equal(new Set(monacoTokens.map(({ token }) => token)).size, monacoTokens.length);
+});
+
+test("the shipped theme files carry no selector a parent already styles the same way", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const file of ["themes/armada.json", "themes/armada-light.json"]) {
+    const { tokenColors } = JSON.parse(
+      await readFile(new URL(`../${file}`, import.meta.url), "utf8"),
+    );
+    const styles = new Map(
+      tokenColors.flatMap(({ scope, settings }) => scope.map((selector) => [selector, settings])),
+    );
+    assert.equal(styles.size, tokenColors.flatMap((r) => r.scope).length, `${file} names a selector twice`);
+    for (const [selector, own] of styles) {
+      const parts = selector.split(".");
+      const inherited = {};
+      for (let length = 1; length < parts.length; length += 1) {
+        Object.assign(inherited, styles.get(parts.slice(0, length).join(".")));
+      }
+      assert.ok(
+        inherited.foreground !== own.foreground || inherited.fontStyle !== own.fontStyle,
+        `${file}: ${selector} repeats what a parent gives it`,
+      );
+    }
+  }
 });
 
 const themeTokens = (file) =>

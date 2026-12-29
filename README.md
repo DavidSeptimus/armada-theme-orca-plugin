@@ -58,27 +58,53 @@ to 4.5:1 on a hovered row (`--accent`), which Orca does not check.
 
 ### Code colors
 
-They come from the theme's `tokenColors`, plus `src/token-colors.mjs` (for Armada Light,
-`src/token-colors-light.mjs`) for the colors Armada gives one language, which Orca's built-in languages can only get through rules that name the
-editor's own tokens. Orca reads less than VS Code does, and caps a theme file at
-16 KiB, so the build cuts the list down:
+Each theme's code colors are built in four layers. Every layer but the first takes its styles
+from the theme's `tokenColors` in Tachi Code, so a color changed there reaches Orca on the next
+build; the first is the plugin's own. Each layer is there for something Orca 1.4.326 reads:
 
-1. Selectors with a parent scope (`meta.class.body.java variable.other`) are dropped. Orca does
-   not read them, nor semantic token colors.
-2. A selector that only repeats the style of its parent scope is dropped.
-3. A color under 3:1 on the editor, which Orca would replace with its own, is moved toward the
-   editor text until it passes.
-4. What is left is added until the file is full, in this order:
-   - the rules of `src/token-colors.mjs`;
-   - the scopes Orca's built-in languages read. Orca's editor is Monaco, whose languages report
-     a short list of token names, and Orca colors each through one TextMate scope;
-   - the scopes that belong to no one language;
-   - each language in `LANGUAGE_ORDER` in `scripts/build-theme.mjs`, whole or not at all;
-   - the rest.
+1. **Orca's own**: the rules of `src/token-colors.mjs` (for Armada Light,
+   `src/token-colors-light.mjs`), for the colors Armada gives one language that Orca's built-in
+   languages can only get through rules that name the editor's own tokens.
+2. **The base**: `src/syntax-base.mjs`, a curated list of language-agnostic scopes, one per role
+   (comment, string, keyword, function, type, property, tag, heading and so on). Orca's languages
+   (Java, Go, Python, Rust and the rest), its Markdown files and the code blocks in them, and
+   syntax plugins all read a fixed list of scopes with no language in them (`ORCA_SCOPES` in
+   `scripts/build-theme.mjs`). The build fails unless each of those resolves in the file to the
+   theme's own style, which the base and the Orca layer see to. Where Tachi Code has no rule for
+   a scope Orca reads, an entry can name a palette color for each theme instead, and the build
+   fails if Tachi Code later styles that scope itself: a diff's added and
+   removed lines take the green and red of Armada's own diff (`--diff-added`, `--diff-removed`),
+   Armada's `green120` and `red120` and Armada Light's `green90` and `red90`. The theme colors a
+   diff only in a Markdown file's source view, where Orca marks a `diff` code block's lines as
+   `markup.inserted` and `markup.deleted`; chat code blocks and the rendered Markdown view keep
+   Orca's own colors.
+3. **TS and JS overlays**: `src/syntax-languages.mjs`, TypeScript, TSX, JavaScript and JSX. Orca's
+   JS and TS editor overlay reads `<scope>.ts`, `.tsx`, `.js` and `.jsx`. For each, the build takes
+   the theme's rules for that language's scopes and keeps only those that color a scope
+   differently from what the base gives it. No other language's TextMate scopes reach current
+   Orca, so no other language has an overlay.
+4. **The Monaco layer**: `src/monaco-tokens.mjs`. Orca's own tokenizers name their tokens for
+   Monaco with the language appended (`keyword.true.java`, `type.identifier.kt`,
+   `variable.predefined.python`), and Orca turns a selector of that name into a rule for that one
+   language. Each entry maps an Armada decision onto the nearest such name, and takes its style
+   from the Tachi Code selector it names, one the theme styles itself. The build writes an entry
+   only where Orca would otherwise
+   paint the token another way, through the base or through Monaco's own color, and lists the
+   rest. It fails on an entry that isn't a simple selector under a Monaco name Orca colors.
 
-The build prints what it dropped, lifted and cut. Scopes that belong to one language are read
-only by a syntax plugin that hands Orca raw TextMate scopes, so a language that is cut loses
-nothing in Orca's built-in highlighting.
+Orca reads less than VS Code does:
+
+- Selectors with a parent scope (`meta.class.body.java variable.other`) are dropped, as Orca
+  does not read them, nor semantic token colors. Orca's one exception, a Markdown heading's
+  `markup.heading X` rules, loses to the simple rules the build keeps for those scopes, as it does
+  in VS Code.
+- A selector that only repeats what a parent selector gives it is dropped.
+- A color under 3:1 on the editor, which Orca would replace with its own, is moved toward the
+  editor text until it passes.
+
+Orca caps a theme file at 16 KiB. The build never cuts a rule to fit: it fails, and prints the
+bytes each layer adds, so what to drop is a choice made in the source. Each build prints the same
+table, the Tachi Code selectors no layer carries, and the Monaco entries the base already covers.
 
 ### Terminal colors
 
