@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkedTokens, composeTokenColors } from "./build-theme.mjs";
+import { baseForTheme, checkedTokens, composeTokenColors } from "./build-theme.mjs";
+import { appTokens } from "../src/app-tokens.mjs";
+import { appTokens as lightAppTokens } from "../src/app-tokens-light.mjs";
 import { baseScopes } from "../src/syntax-base.mjs";
 import { languages } from "../src/syntax-languages.mjs";
 import { monacoTokens } from "../src/monaco-tokens.mjs";
@@ -126,6 +128,46 @@ test("a language rule the base would resolve differently is kept, with its whole
     foreground: "#e0e1e4",
     fontStyle: "",
   });
+});
+
+test("a base scope can take a palette color in place of a token rule", () => {
+  // Under 3:1 on the editor, so the color moves as every other code color does
+  const { rules, report } = compose({
+    tokenColors: [...THEME, rule("markup.inserted.diff", "#e394dc")],
+    base: [
+      ...BASE,
+      { scope: "markup.inserted", color: "#69B090" },
+      { scope: "markup.deleted", color: "#3a1f24" },
+    ],
+  });
+  assert.deepEqual(styleOf(rules, "markup.inserted"), { foreground: "#69b090" });
+  assert.notEqual(styleOf(rules, "markup.deleted").foreground, "#3a1f24");
+  assert.match(report.lowContrast.join("\n"), /^markup\.deleted #3a1f24 -> #/m);
+});
+
+test("a palette color for a scope the theme styles itself fails the build", () => {
+  assert.throws(
+    () =>
+      compose({
+        tokenColors: [...THEME, rule("markup.inserted", "#e394dc")],
+        base: [...BASE, { scope: "markup.inserted", color: "#69B090" }],
+      }),
+    /The base scope markup.inserted names a palette color, but the theme now styles it itself/,
+  );
+});
+
+test("each theme's diff colors are its own palette's, the ones of its diff tokens", () => {
+  // A palette that answers a color's name with the name
+  const names = new Proxy({}, { get: (_, name) => name });
+  for (const [type, tokens] of [
+    ["dark", appTokens(names)],
+    ["light", lightAppTokens(names)],
+  ]) {
+    const base = baseForTheme(baseScopes, names, type);
+    const colorOf = (scope) => base.find((entry) => entry.scope === scope)?.color;
+    assert.equal(colorOf("markup.inserted"), tokens["--diff-added"], `${type} added`);
+    assert.equal(colorOf("markup.deleted"), tokens["--diff-removed"], `${type} removed`);
+  }
 });
 
 test("a base scope can take its style from the scope its `as` names", () => {

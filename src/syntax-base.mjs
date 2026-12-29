@@ -14,7 +14,11 @@
 // theme file and listed by the build, so an entry costs nothing when Tachi
 // Code makes it redundant.
 
-/** @type {{ scope: string, as?: string }[]} */
+/**
+ * `palette` names, for a role Tachi Code has no token rule for, the palette
+ * color each theme takes from its own palette.
+ * @type {{ scope: string, as?: string, palette?: { dark: string, light: string } }[]}
+ */
 export const baseScopes = [
   // Comments
   { scope: "comment" },
@@ -147,9 +151,13 @@ export const baseScopes = [
   // own, a quote's `>` and a table's pipes alike, where Tachi Code's quote
   // color would paint the pipes
   { scope: "meta.separator", as: "meta.separator.markdown" },
-  // Not markup.inserted and markup.deleted: Tachi Code's diff colors leave
-  // both the text color in Armada Light, for a view that paints each line's
-  // background. Orca's Markdown paints none, so it keeps its own green and red.
+  // A diff's added and removed lines, as Orca's Markdown marks them in a
+  // code block: the green and red of Armada's own diff (--diff-added and
+  // --diff-removed), each theme from its own palette. Tachi Code has no rule
+  // for these two scopes; its diff colors are on `.diff` scopes, which Orca
+  // doesn't read, and are for a view that paints each line's background.
+  { scope: "markup.inserted", palette: { dark: "green120", light: "green90" } },
+  { scope: "markup.deleted", palette: { dark: "red120", light: "red90" } },
   { scope: "meta.diff.header", as: "meta.diff.header.from-file" },
 
   // Code a grammar marks as wrong: Armada leaves it the text color

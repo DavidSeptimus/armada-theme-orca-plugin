@@ -70,7 +70,14 @@ build; the first is the plugin's own. Each layer is there for something Orca 1.4
    (Java, Go, Python, Rust and the rest), its Markdown files and the code blocks in them, and
    syntax plugins all read a fixed list of scopes with no language in them (`ORCA_SCOPES` in
    `scripts/build-theme.mjs`). The build fails unless each of those resolves in the file to the
-   theme's own style, which the base and the Orca layer see to.
+   theme's own style, which the base and the Orca layer see to. Where Tachi Code has no rule for
+   a scope Orca reads, an entry can name a palette color for each theme instead, and the build
+   fails if Tachi Code later styles that scope itself: a diff's added and
+   removed lines take the green and red of Armada's own diff (`--diff-added`, `--diff-removed`),
+   Armada's `green120` and `red120` and Armada Light's `green90` and `red90`. The theme colors a
+   diff only in a Markdown file's source view, where Orca marks a `diff` code block's lines as
+   `markup.inserted` and `markup.deleted`; chat code blocks and the rendered Markdown view keep
+   Orca's own colors.
 3. **TS and JS overlays**: `src/syntax-languages.mjs`, TypeScript, TSX, JavaScript and JSX. Orca's
    JS and TS editor overlay reads `<scope>.ts`, `.tsx`, `.js` and `.jsx`. For each, the build takes
    the theme's rules for that language's scopes and keeps only those that color a scope

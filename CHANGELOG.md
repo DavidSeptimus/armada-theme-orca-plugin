@@ -14,6 +14,10 @@
   file kept Tachi Code's rules in the order they came until it was full.
 - Python: `self` and `cls` are coral in Armada and mauve in Armada Light, no longer the text
   color. Armada: a parameter is upright, no longer italic.
+- In a Markdown file's source, a `diff` code block's added and removed lines take the green and
+  red of Armada's own diffs: `#69B090` and `#F87C88` in Armada, `#14835E` and `#D73251` in
+  Armada Light, no longer Orca's own. Chat code blocks and the rendered Markdown view keep
+  Orca's colors.
 - In a Markdown file's source, inline code is pink in Armada and green in Armada Light, no longer
   Orca's own orange and red. A component in a JSX or TSX code block there is orange in Armada
   and brown in Armada Light.

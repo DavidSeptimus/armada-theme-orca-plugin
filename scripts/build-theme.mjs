@@ -706,6 +706,16 @@ function liftTo3(editorBackground, editorForeground) {
  * base. `size` measures a theme file holding the given rules; when the file
  * is over `maxBytes` this throws, naming what each layer costs.
  */
+/**
+ * The base for one theme: an entry that names palette colors takes the one
+ * for the theme's type, from the theme's own palette.
+ */
+export function baseForTheme(base, palette, type) {
+  return base.map(({ palette: colorNames, ...entry }) =>
+    colorNames ? { ...entry, color: palette[colorNames[type]] } : entry,
+  );
+}
+
 export function composeTokenColors({
   tokenColors,
   orcaScopes,
@@ -734,6 +744,15 @@ export function composeTokenColors({
     return style;
   };
 
+  const paletteStyle = (selector, color) => {
+    const from = color.toLowerCase();
+    const { color: lifted, moved } = lift(from);
+    if (moved) {
+      lowContrast.set(selector, `${selector} ${from} -> ${lifted}`);
+    }
+    return { foreground: lifted };
+  };
+
   const seen = new Set();
   const layer = (name, entries) => {
     const fresh = entries.filter(([selector]) => !seen.has(selector));
@@ -752,8 +771,16 @@ export function composeTokenColors({
     layer("Orca", [...orcaScopes].map((selector) => [selector, styled(selector)])),
     layer(
       "base",
-      base.map(({ scope, as }) => {
-        const style = styled(scope, as);
+      base.map(({ scope, as, color }) => {
+        // A palette color the theme names for the scope, lifted like the rest.
+        // Only for a scope the theme has no rule of its own for: one it gets
+        // later is a choice to make here.
+        if (color && styles.has(scope)) {
+          throw new Error(
+            `The base scope ${scope} names a palette color, but the theme now styles it itself`,
+          );
+        }
+        const style = color ? paletteStyle(scope, color) : styled(scope, as);
         if (style.foreground === undefined && style.fontStyle === undefined) {
           throw new Error(`The base scope ${as ?? scope} has no style in the theme`);
         }
@@ -814,8 +841,8 @@ export function composeTokenColors({
   // Orca's own highlighting must see every scope it reads as the theme
   // styles it, which only the base and the Orca layer can give it
   const intended = new Map(styles);
-  for (const { scope, as } of base) {
-    intended.set(scope, resolveStyle(styles, as ?? scope));
+  for (const { scope, as, color } of base) {
+    intended.set(scope, color ? { foreground: color.toLowerCase() } : resolveStyle(styles, as ?? scope));
   }
   const unread = ORCA_SCOPES.filter((scope) => {
     const want = resolveStyle(intended, scope);
@@ -983,7 +1010,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
     // The Orca-only rules last, so they win over the theme's own
     tokenColors: [...theme.tokenColors, ...orcaTokenColors],
     orcaScopes: new Set(selectorStyles(orcaTokenColors).styles.keys()),
-    base: baseScopes,
+    base: baseForTheme(baseScopes, named, theme.type),
     languages: [...languages].sort((a, b) => a.priority - b.priority),
     monaco: monacoTokens,
     monacoBase: theme.type === "light" ? "light" : "dark",
