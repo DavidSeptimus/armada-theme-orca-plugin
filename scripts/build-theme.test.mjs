@@ -213,6 +213,32 @@ test("a Monaco entry the theme would color through a selector of its own is writ
   assert.deepEqual(report.monacoCovered, []);
 });
 
+test("a Monaco entry Orca colors through a rule of its own for that name is covered", () => {
+  // Orca writes string.key.json's rule itself, through support.type.property-name
+  const { rules, report } = compose({
+    tokenColors: [...MONACO_THEME, rule("support.type.property-name", "#af9cff"), rule("string.key.json", "#af9cff")],
+    base: [...BASE, { scope: "support.type.property-name" }],
+    monaco: [{ language: "json", token: "string.key.json", as: "string.key.json" }],
+  });
+  assert.ok(!scopes(rules).includes("string.key.json"));
+  assert.deepEqual(report.monacoCovered, ["string.key.json"]);
+});
+
+test("a Monaco entry with no font style undoes one it would take from above", () => {
+  // The base's parameter is italic. The style the entry takes comes from a
+  // selector with no font style anywhere above it in the theme.
+  const { rules } = compose({
+    tokenColors: [
+      ...MONACO_THEME,
+      rule("variable.parameter", "#e0e1e4", "italic"),
+      rule("support.variable.python", "#a8cc7c"),
+    ],
+    base: [...BASE, { scope: "variable.parameter" }],
+    monaco: [{ language: "python", token: "variable.parameter.python", as: "support.variable.python" }],
+  });
+  assert.deepEqual(styleOf(rules, "variable.parameter.python"), { foreground: "#a8cc7c", fontStyle: "" });
+});
+
 test("a Monaco entry must be a simple selector under a name Orca colors, with a style", () => {
   for (const token of ["keyword true.java", "keyword.true.java,keyword", "entity.name.type.kt", "keyword"]) {
     assert.throws(
@@ -223,11 +249,12 @@ test("a Monaco entry must be a simple selector under a name Orca colors, with a 
   }
   assert.throws(
     () => compose({ tokenColors: MONACO_THEME, monaco: [{ ...KOTLIN_TYPE, as: "storage.type.kotlin" }] }),
-    /takes storage.type.kotlin, which has no style in the theme/,
+    /takes storage.type.kotlin, which the theme doesn't style itself/,
   );
 });
 
-test("the Monaco layer covers Java and Kotlin, each entry under its language's Monaco name", () => {
+test("the Monaco layer's source covers Java and Kotlin, each entry under its language's Monaco name", () => {
+  // The source list only: an entry the base already paints writes nothing
   // Monaco's tokenPostfix for each language, and Orca's for Python's tree-sitter
   const postfix = { java: ".java", kotlin: ".kt", go: ".go", rust: ".rust", python: ".python" };
   for (const required of ["java", "kotlin"]) {

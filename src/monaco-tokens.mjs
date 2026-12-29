@@ -10,8 +10,9 @@
 // a name in tokenColors colors that one language's tokens. No TextMate
 // overlay reaches these languages in current Orca.
 //
-// Each entry names a Monaco token and the Tachi Code scope whose style it
-// takes (`as`), so each theme takes the color from its own source. The build
+// Each entry names a Monaco token and the Tachi Code selector whose style it
+// takes (`as`), one the theme styles itself, so each theme takes the color
+// from its own source. The build
 // writes an entry only where Orca would otherwise paint the token in another
 // style: through the base's rule for the Monaco name, or through Monaco's own
 // color where the theme sets none. An entry the base already covers costs
@@ -21,7 +22,9 @@
 // Monaco's names are coarse, so an entry is here only where one name covers
 // exactly what Armada colors one way:
 // - Java names every identifier `identifier.java`, so types, fields, calls
-//   and `null` can't be told apart.
+//   and `null` can't be told apart. `true`, `false` and Kotlin's `null` are
+//   keywords to Monaco, and Armada colors them as it colors keywords, so
+//   they need no entry.
 // - Go names every identifier `identifier.go`. Its built-in types and
 //   constants are `keyword.<word>.go`, which Armada colors as keywords too.
 // - Rust's `keyword.type.rust` holds the primitive types, which Armada
@@ -40,20 +43,8 @@ export const monacoTokens = [
   {
     language: "java",
     token: "annotation.java",
-    as: "storage.type.annotation.java",
+    as: "storage.type.annotation",
     why: "an annotation in the metadata color",
-  },
-  {
-    language: "java",
-    token: "keyword.true.java",
-    as: "constant.language.boolean.java",
-    why: "`true` in the color of Java's literals",
-  },
-  {
-    language: "java",
-    token: "keyword.false.java",
-    as: "constant.language.boolean.java",
-    why: "`false` in the color of Java's literals",
   },
   {
     language: "java",
@@ -66,7 +57,7 @@ export const monacoTokens = [
   {
     language: "kotlin",
     token: "type.identifier.kt",
-    as: "entity.name.type.kotlin",
+    as: "entity.name.type",
     why: "a capitalized name, a type, in the type color",
   },
   {
@@ -74,24 +65,6 @@ export const monacoTokens = [
     token: "annotation.kt",
     as: "entity.name.type.annotation.kotlin",
     why: "an annotation in the metadata color",
-  },
-  {
-    language: "kotlin",
-    token: "keyword.true.kt",
-    as: "constant.language.boolean.kotlin",
-    why: "`true` in the color of Kotlin's literals",
-  },
-  {
-    language: "kotlin",
-    token: "keyword.false.kt",
-    as: "constant.language.boolean.kotlin",
-    why: "`false` in the color of Kotlin's literals",
-  },
-  {
-    language: "kotlin",
-    token: "keyword.null.kt",
-    as: "constant.language.null.kotlin",
-    why: "`null` in the color of Kotlin's literals",
   },
   {
     language: "kotlin",

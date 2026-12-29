@@ -482,6 +482,21 @@ const MONACO_TOKEN_SCOPES = {
   "comment.md": "markup.quote",
 };
 
+// Monaco's names for one built-in language that Orca writes a rule of its own
+// for, after the theme's, through the chain of the Monaco names above
+// (BUILT_IN_SPECIFIC_TOKENS in plugin-monaco-token-rules.ts, 1.4.326)
+const ORCA_SPECIFIC_TOKENS = [
+  "string.key.json", "string.value.json", "keyword.json", "keyword.flow.scss",
+  "delimiter.html", "delimiter.xml", "string.html", "string.sql", "string.yaml",
+  "operator.sql", "operator.swift", "operator.scss", "predefined.sql", "metatag.html",
+  "metatag.xml", "metatag.php", "metatag.content.html", "tag.class.pug", "tag.id.pug",
+  "attribute.value.html", "attribute.value.xml", "attribute.value.number.css",
+  "attribute.value.unit.css", "attribute.value.hex.css", "number.hex",
+];
+
+// The font styles of Monaco's own rules, where one sets one
+const MONACO_BASE_FONT_STYLES = { emphasis: "italic", strong: "bold" };
+
 // The token names Monaco's own vs and vs-dark themes have a rule for
 // (themes.js in monaco-editor 0.55.1, which Orca 1.4.326 pins). Orca's theme
 // inherits them, so where the theme sets no rule for a name, one of these
@@ -523,7 +538,7 @@ export function orcaMonacoStyle(kept, name, baseTokens) {
     const fromSelector = kept.has(token) ? resolveStyle(kept, token) : {};
     const fromOrca = {};
     const parts = token.split(".");
-    if (Object.hasOwn(MONACO_TOKEN_SCOPES, token)) {
+    if (Object.hasOwn(MONACO_TOKEN_SCOPES, token) || ORCA_SPECIFIC_TOKENS.includes(token)) {
       for (let length = parts.length; length > 0; length -= 1) {
         const scope = MONACO_TOKEN_SCOPES[parts.slice(0, length).join(".")];
         if (scope) {
@@ -546,8 +561,9 @@ export function orcaMonacoStyle(kept, name, baseTokens) {
     const rule = ruleFor(token);
     style.foreground ??= rule.foreground;
     style.fontStyle ??= rule.fontStyle;
-    if (style.foreground === undefined && baseTokens.includes(token)) {
-      style.foreground = `monaco:${token}`;
+    if (baseTokens.includes(token)) {
+      style.foreground ??= `monaco:${token}`;
+      style.fontStyle ??= MONACO_BASE_FONT_STYLES[token];
     }
   }
   return style;
@@ -758,6 +774,13 @@ export function composeTokenColors({
     }
     const dropped = dropRedundant(kept);
     redundant.push(...dropped.map((selector) => `${name}: ${selector}`));
+    // A selector the theme gives no font style would take its parent's here,
+    // where the parent's comes from another scope (a base `as`): none it is
+    for (const [selector, style] of kept) {
+      if (style.fontStyle === undefined && resolveStyle(kept, selector).fontStyle) {
+        kept.set(selector, { ...style, fontStyle: "" });
+      }
+    }
     const total = size(groupRules(kept));
     report.push({ name, own, bytes: total - bytes, total });
     bytes = total;
@@ -825,11 +848,16 @@ export function composeTokenColors({
     if (kept.has(token) || monacoStyles.has(token)) {
       throw new Error(`The Monaco token ${token} is named twice`);
     }
-    const want = styled(token, as);
-    if (want.foreground === undefined && want.fontStyle === undefined) {
-      throw new Error(`The Monaco token ${token} takes ${as}, which has no style in the theme`);
+    if (!styles.has(as)) {
+      throw new Error(`The Monaco token ${token} takes ${as}, which the theme doesn't style itself`);
     }
+    const want = styled(token, as);
     const now = orcaMonacoStyle(kept, token, baseTokens);
+    // Unset, a font style would come from the rule above the name in Monaco's
+    // tree; Armada's style has none there, so it is written as none
+    if (want.fontStyle === undefined && now.fontStyle) {
+      want.fontStyle = "";
+    }
     if (
       want.foreground === now.foreground &&
       (want.fontStyle ?? "") === (now.fontStyle ?? "")

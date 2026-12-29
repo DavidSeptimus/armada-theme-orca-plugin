@@ -58,9 +58,9 @@ to 4.5:1 on a hovered row (`--accent`), which Orca does not check.
 
 ### Code colors
 
-Each theme's code colors are built in four layers, every style taken from the theme's
-`tokenColors` in Tachi Code, so a color changed there reaches Orca on the next build. Each layer
-is there for something Orca 1.4.326 reads:
+Each theme's code colors are built in four layers. Every layer but the first takes its styles
+from the theme's `tokenColors` in Tachi Code, so a color changed there reaches Orca on the next
+build; the first is the plugin's own. Each layer is there for something Orca 1.4.326 reads:
 
 1. **Orca's own**: the rules of `src/token-colors.mjs` (for Armada Light,
    `src/token-colors-light.mjs`), for the colors Armada gives one language that Orca's built-in
@@ -80,7 +80,8 @@ is there for something Orca 1.4.326 reads:
    Monaco with the language appended (`keyword.true.java`, `type.identifier.kt`,
    `variable.predefined.python`), and Orca turns a selector of that name into a rule for that one
    language. Each entry maps an Armada decision onto the nearest such name, and takes its style
-   from the Tachi Code scope it names. The build writes an entry only where Orca would otherwise
+   from the Tachi Code selector it names, one the theme styles itself. The build writes an entry
+   only where Orca would otherwise
    paint the token another way, through the base or through Monaco's own color, and lists the
    rest. It fails on an entry that isn't a simple selector under a Monaco name Orca colors.
 
