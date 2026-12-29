@@ -101,10 +101,10 @@ const TRANSLUCENT = {
   "--host-badge": "--worktree-sidebar",
   "--split-divider": "--background",
   "--split-divider-hover": "--background",
-  "--chat-user-message": "--background",
-  "--chat-inline-code": "--background",
-  "--chat-code-block": "--background",
-  "--chat-selection": "--background",
+  "--chat-user-message": "--chat-canvas",
+  "--chat-inline-code": "--chat-canvas",
+  "--chat-code-block": "--chat-canvas",
+  "--chat-selection": "--chat-canvas",
   "--editor-selection": "--editor-surface",
   "--diff-added-background": "--editor-surface",
   "--diff-added-emphasis": "--editor-surface",
@@ -146,9 +146,10 @@ const PAIRS = [
   ["--tab-inactive-foreground", "--tab-bar", TEXT_CONTRAST],
   // A hovered inactive tab takes the active tab's text color
   ["--tab-active-foreground", "--tab-inactive", TEXT_CONTRAST],
-  ["--foreground", "--chat-user-message", TEXT_CONTRAST],
-  // Links in the chat, on what Orca paints there (see chatColors). Orca
-  // drops the bubble over the first, and the inline code over the others.
+  // The chat, in the colors Orca mixes for it (see chatColors)
+  ["--chat-foreground-strong", "--chat-user-message", TEXT_CONTRAST],
+  // Links. Orca drops the bubble over the first, and the inline code over the
+  // others.
   ["--chat-link", "--chat-user-message", TEXT_CONTRAST, ["--chat-canvas"]],
   ["--chat-link", "--chat-inline-code", TEXT_CONTRAST, ["--chat-canvas"]],
   [
@@ -157,28 +158,40 @@ const PAIRS = [
     TEXT_CONTRAST,
     ["--chat-user-message", "--chat-canvas"],
   ],
-  ["--chat-bold-foreground", "--background", TEXT_CONTRAST],
+  ["--chat-bold-foreground", "--chat-canvas", TEXT_CONTRAST],
   ["--chat-bold-foreground", "--chat-user-message", TEXT_CONTRAST],
-  ["--chat-muted-foreground", "--background", TEXT_CONTRAST],
+  ["--chat-muted-foreground", "--chat-canvas", TEXT_CONTRAST],
   ["--chat-muted-foreground", "--chat-code-block", TEXT_CONTRAST],
+  // Orca also checks bold text on inline code, but only in a theme without
+  // --chat-inline-code-foreground, which both themes set
   ["--chat-inline-code-foreground", "--chat-inline-code", TEXT_CONTRAST],
   // Inline code in a message of the user's
   [
     "--chat-inline-code-foreground",
     "--chat-inline-code",
     TEXT_CONTRAST,
-    ["--chat-user-message", "--background"],
+    ["--chat-user-message", "--chat-canvas"],
   ],
-  ["--foreground", "--chat-code-block", TEXT_CONTRAST],
+  ["--chat-code-foreground", "--chat-code-block", TEXT_CONTRAST],
+  ["--chat-foreground", "--chat-code-block", TEXT_CONTRAST],
+  // A diff's lines, on the chat and in a code block
+  ...["added", "removed"].flatMap((side) =>
+    [["--chat-canvas"], ["--chat-code-block", "--chat-canvas"]].map((beneath) => [
+      `--chat-diff-${side}`,
+      `--diff-${side}-background`,
+      TEXT_CONTRAST,
+      beneath,
+    ]),
+  ),
   ["--text-link", "--editor-surface", TEXT_CONTRAST],
   ["--foreground", "--editor-selection", TEXT_CONTRAST],
   // A translucent selection shows the chat surface it is over
   ...[
     [],
-    ["--chat-user-message", "--background"],
-    ["--chat-code-block", "--background"],
-    ["--chat-inline-code", "--background"],
-    ["--chat-inline-code", "--chat-user-message", "--background"],
+    ["--chat-user-message", "--chat-canvas"],
+    ["--chat-code-block", "--chat-canvas"],
+    ["--chat-inline-code", "--chat-canvas"],
+    ["--chat-inline-code", "--chat-user-message", "--chat-canvas"],
   ].map((beneath) => [
     "--chat-selection-foreground",
     "--chat-selection",
@@ -217,7 +230,7 @@ const PAIRS = [
  */
 function painted(tokens, token, beneath = []) {
   const value = tokens[token];
-  const [r, g, b, alpha] = parseHex(value);
+  const [r, g, b, alpha] = Array.isArray(value) ? value : parseHex(value);
   if (alpha === 1) {
     return [r, g, b, 1];
   }
@@ -226,7 +239,8 @@ function painted(tokens, token, beneath = []) {
     throw new Error(`${token} (${value}) must be opaque`);
   }
   const [ur, ug, ub] = painted(tokens, next, rest);
-  const mix = (c, u) => Math.round(c * alpha + u * (1 - alpha));
+  // Not rounded, as Orca's check does not round
+  const mix = (c, u) => c * alpha + u * (1 - alpha);
   return [mix(r, ur), mix(g, ug), mix(b, ub), 1];
 }
 
@@ -257,23 +271,32 @@ const BORDERS = [
 const BORDER_MIN_ALPHA = 0.05;
 
 /**
- * Two colors Orca mixes for its chat, which no theme sets (--chat-link and
- * --chat-canvas in main.css in stablyai/orca). A link takes 30% of the text
- * color, and the chat's background takes 5% of it in a dark theme.
+ * The colors Orca mixes for its chat, which no theme sets (main.css and
+ * plugin-theme-css-fallbacks.ts in stablyai/orca), at its default chat
+ * contrast, as parseHex gives them. The chat's background takes 5% of the
+ * text color in a dark theme.
  */
 function chatColors(base, tokens) {
-  const mix = (a, b, share) => {
-    const [from, into] = [parseHex(a), parseHex(b)];
-    const channel = (i) => Math.round(from[i] * share + into[i] * (1 - share));
-    return `#${[0, 1, 2].map((i) => channel(i).toString(16).padStart(2, "0")).join("")}`;
+  const mix = (from, into, share) =>
+    from.map((channel, i) => channel * share + into[i] * (1 - share));
+  const text = parseHex(tokens["--foreground"]);
+  const canvas = mix(text, parseHex(tokens["--background"]), base === "dark" ? 0.05 : 0);
+  const colors = {
+    "--chat-canvas": canvas,
+    "--chat-foreground": mix(text, canvas, 0.88),
+    "--chat-foreground-strong": mix(text, canvas, 0.98),
+    "--chat-code-foreground": mix(text, canvas, 0.85),
   };
-  const text = tokens["--foreground"];
-  return {
-    ...(tokens["--text-link"] && {
-      "--chat-link": mix(text, tokens["--text-link"], 0.3),
-    }),
-    "--chat-canvas": mix(text, tokens["--background"], base === "dark" ? 0.05 : 0),
-  };
+  for (const [color, source] of [
+    ["--chat-link", tokens["--text-link"]],
+    ["--chat-diff-added", tokens["--diff-added"] ?? tokens["--git-decoration-added"]],
+    ["--chat-diff-removed", tokens["--diff-removed"] ?? tokens["--git-decoration-deleted"]],
+  ]) {
+    if (source) {
+      colors[color] = mix(text, parseHex(source), 0.3);
+    }
+  }
+  return colors;
 }
 
 /**
@@ -287,15 +310,15 @@ export function checkedTokens(name, base, appTokens) {
       value.toLowerCase(),
     ]),
   );
+  const colors = { ...tokens, ...chatColors(base, tokens) };
   const failures = [];
   for (const token of Object.keys(tokens)) {
     try {
-      painted(tokens, token);
+      painted(colors, token);
     } catch (error) {
       throw new Error(`${name}: ${error.message}`);
     }
   }
-  const colors = { ...tokens, ...chatColors(base, tokens) };
   for (const [text, surface, floor, beneath = []] of PAIRS) {
     if (![text, surface, ...beneath].every((token) => colors[token])) {
       continue;
