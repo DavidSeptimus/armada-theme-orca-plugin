@@ -7,25 +7,22 @@
 - Armada: your own messages in the chat have a stronger fill, 10% (`#E0E1E41A`), up from 5%, as
   in Orca's own dark theme. Orca 1.4.325 took the outline off them, so the fill alone marks them.
 - The code colors are rebuilt in layers. A base of Armada's color for each kind of token
-  (comments, strings, keywords, functions, types, properties, tags, headings and so on) covers
-  every language. On top of it come the colors Armada gives Java, Kotlin, TypeScript, TSX,
-  JavaScript, JSX, Go, Python, Rust, Markdown, JSON, YAML, shell, CSS, HTML, SCSS, TOML, PHP,
-  Ruby, C++, C, Less and XML. Before, the theme file kept Tachi Code's rules in the order they
-  came until it was full.
+  (comments, strings, keywords, functions, types, properties, tags, headings and so on) colors
+  every language, as Orca reads one list of such scopes for all of them. On top of it come
+  Armada's own colors for TypeScript, TSX, JavaScript and JSX, which Orca's editor reads for those
+  languages, and a few colors named for the tokens of Orca's other languages. Before, the theme
+  file kept Tachi Code's rules in the order they came until it was full.
+- Python: `self` and `cls` are coral in Armada and mauve in Armada Light, no longer Orca's blue.
 - In a Markdown file's source, inline code is pink in Armada and green in Armada Light, no longer
   Orca's own orange and red. A component in a JSX or TSX code block there is orange in Armada
   and brown in Armada Light.
 - Armada: in the editor, a TypeScript, TSX or JavaScript parameter is no longer italic.
 - Code that a syntax plugin's grammar marks as invalid is the text color in both themes, no
   longer Orca's red.
-- In Orca before 1.4.307, whose Markdown code blocks read each language's own scopes, more of
-  them take Armada's colors: JSON keys' quotes; Python's decorators, `self`, built-ins and
-  parameters; Go's type references, parameters and built-ins, and in Armada Light its struct
-  fields; Rust's paths, lifetimes, macros, constants, `Some`, `Ok` and `Err`.
-- The themes no longer carry their few colors for Groovy, HLSL, Elixir, C#, Swift, Clojure,
-  HCL, Haskell, Makefile, Elm, MDX, CoffeeScript, Edge, Sass, INI, Mermaid, diff and log files,
-  nor Armada's cyan for a Markdown heading underlined with `===`. Only Orca before 1.4.307 read
-  them, in Markdown code blocks.
+- The themes no longer carry their colors for the TextMate scopes of other languages, such as
+  Java, Kotlin, Go, Python, Rust, CSS and Markdown, nor Armada's colors for log files, Mermaid and
+  a Markdown heading underlined with `===`. Orca 1.4.307 and later never read them; Orca before
+  it read them in Markdown code blocks.
 
 ## 1.5.0 (2026-12-26)
 

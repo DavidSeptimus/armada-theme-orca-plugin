@@ -1,6 +1,7 @@
 // The base layer of the code colors: language-agnostic TextMate scopes, one
-// per role, that every grammar's tokens fall back to. A language Armada has
-// no overlay for still looks like Armada through these.
+// per role. Orca colors its languages, its Markdown and syntax plugins through
+// a fixed list of such scopes (ORCA_SCOPES in scripts/build-theme.mjs), so
+// every language looks like Armada through these.
 //
 // The scopes are the same for both themes. Each theme takes each scope's
 // style from its own Tachi Code source, resolved as VS Code would resolve

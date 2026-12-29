@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { checkedTokens, composeTokenColors } from "./build-theme.mjs";
 import { baseScopes } from "../src/syntax-base.mjs";
 import { languages } from "../src/syntax-languages.mjs";
+import { monacoTokens } from "../src/monaco-tokens.mjs";
 
 const rule = (scope, foreground, fontStyle) => ({
   scope,
@@ -57,7 +58,7 @@ test("the build fails, rather than drop a language, when the file is over the li
     (error) => {
       assert.match(error.message, new RegExp(`need ${total} of ${total - 1} bytes`));
       // Every layer is named with what it costs, the last language too
-      for (const name of ["Orca", "base", "go", "rust"]) {
+      for (const name of ["Orca", "base", "go", "rust", "Monaco"]) {
         assert.match(error.message, new RegExp(`\\n  ${name} \\+\\d+`));
       }
       return true;
@@ -85,6 +86,7 @@ test("an overlay holds only what differs from the base", () => {
       ["base", 5],
       ["go", 1],
       ["rust", 1],
+      ["Monaco", 0],
     ],
   );
 });
@@ -148,34 +150,6 @@ test("a scope Orca reads that the base leaves out fails the build", () => {
   );
 });
 
-test("`within` restates a rule with a parent scope as the scope alone", () => {
-  const tokenColors = [
-    ...THEME,
-    rule("punctuation", "#e0e1e4"),
-    rule("support.type.property-name.json", "#af9cff"),
-    rule("support.type.property-name.json punctuation", "#af9cff"),
-  ];
-  const json = {
-    id: "json",
-    priority: 3,
-    suffixes: ["json"],
-    within: [
-      {
-        scope: "punctuation.support.type.property-name.begin.json",
-        parent: "support.type.property-name.json",
-      },
-    ],
-  };
-  const { rules } = compose({
-    tokenColors,
-    base: [...BASE, { scope: "punctuation" }],
-    languages: [GO, RUST, json],
-  });
-  assert.deepEqual(styleOf(rules, "punctuation.support.type.property-name.begin.json"), {
-    foreground: "#af9cff",
-  });
-});
-
 test("a color under 3:1 on the editor moves toward the editor text", () => {
   const { rules, report } = compose({
     tokenColors: [...THEME, rule("punctuation.definition.tag", "#555558")],
@@ -192,9 +166,81 @@ test("the languages are listed in order of priority, each once", () => {
   );
   const suffixes = languages.flatMap(({ suffixes }) => suffixes);
   assert.equal(new Set(suffixes).size, suffixes.length);
-  for (const required of ["java", "kotlin"]) {
-    assert.ok(suffixes.includes(required), `${required} is listed`);
+});
+
+// The Monaco layer
+const KOTLIN_TYPE = {
+  language: "kotlin",
+  token: "type.identifier.kt",
+  as: "entity.name.type.kotlin",
+};
+const PYTHON_SELF = {
+  language: "python",
+  token: "variable.predefined.python",
+  as: "variable.language.special.self.python",
+};
+const MONACO_THEME = [
+  ...THEME,
+  rule("entity.name.type.kotlin", "#87c3ff"),
+  rule("variable.language.special.self.python", "#cc7c8a"),
+];
+
+test("a Monaco entry is written only where Orca would paint the token another way", () => {
+  const { rules, report } = compose({
+    tokenColors: MONACO_THEME,
+    monaco: [KOTLIN_TYPE, PYTHON_SELF],
+  });
+  // Orca's rule for `type` paints a Kotlin type the base's blue already
+  assert.ok(!scopes(rules).includes("type.identifier.kt"));
+  assert.deepEqual(report.monacoCovered, ["type.identifier.kt"]);
+  // `self` would take Monaco's own variable.predefined color
+  assert.deepEqual(styleOf(rules, "variable.predefined.python"), { foreground: "#cc7c8a" });
+  assert.deepEqual(report.layers.at(-1), {
+    name: "Monaco",
+    selectors: 1,
+    bytes: report.layers.at(-1).total - report.layers.at(-2).total,
+    total: JSON.stringify(rules).length,
+  });
+});
+
+test("a Monaco entry the theme would color through a selector of its own is written", () => {
+  // The base's `keyword` is cyan; Armada's Kotlin `null` is a literal's yellow
+  const { rules, report } = compose({
+    tokenColors: [...MONACO_THEME, rule("constant.language.null.kotlin", "#ebc88d")],
+    monaco: [{ language: "kotlin", token: "keyword.null.kt", as: "constant.language.null.kotlin" }],
+  });
+  assert.deepEqual(styleOf(rules, "keyword.null.kt"), { foreground: "#ebc88d" });
+  assert.deepEqual(report.monacoCovered, []);
+});
+
+test("a Monaco entry must be a simple selector under a name Orca colors, with a style", () => {
+  for (const token of ["keyword true.java", "keyword.true.java,keyword", "entity.name.type.kt", "keyword"]) {
+    assert.throws(
+      () => compose({ tokenColors: MONACO_THEME, monaco: [{ ...KOTLIN_TYPE, token }] }),
+      /is not a simple selector under a Monaco name Orca colors/,
+      token,
+    );
   }
+  assert.throws(
+    () => compose({ tokenColors: MONACO_THEME, monaco: [{ ...KOTLIN_TYPE, as: "storage.type.kotlin" }] }),
+    /takes storage.type.kotlin, which has no style in the theme/,
+  );
+});
+
+test("the Monaco layer covers Java and Kotlin, each entry under its language's Monaco name", () => {
+  // Monaco's tokenPostfix for each language, and Orca's for Python's tree-sitter
+  const postfix = { java: ".java", kotlin: ".kt", go: ".go", rust: ".rust", python: ".python" };
+  for (const required of ["java", "kotlin"]) {
+    assert.ok(
+      monacoTokens.some(({ language }) => language === required),
+      `the Monaco layer has no ${required} entry`,
+    );
+  }
+  for (const { language, token, as, why } of monacoTokens) {
+    assert.ok(token.endsWith(postfix[language]), `${token} is not a ${language} name`);
+    assert.ok(as && why, `${token} names its scope and why`);
+  }
+  assert.equal(new Set(monacoTokens.map(({ token }) => token)).size, monacoTokens.length);
 });
 
 test("the shipped theme files carry no selector a parent already styles the same way", async () => {

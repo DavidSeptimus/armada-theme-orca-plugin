@@ -21,6 +21,7 @@ import { appTokens as lightAppTokens } from "../src/app-tokens-light.mjs";
 import { grammarNames } from "../src/grammar-names.mjs";
 import { baseScopes } from "../src/syntax-base.mjs";
 import { languages } from "../src/syntax-languages.mjs";
+import { monacoTokens } from "../src/monaco-tokens.mjs";
 import { tokenColors } from "../src/token-colors.mjs";
 import { tokenColors as lightTokenColors } from "../src/token-colors-light.mjs";
 
@@ -431,25 +432,144 @@ export const ORCA_SCOPES = [
   "support.type.primitive",
 ];
 
+// Orca's own table from Monaco's token names to the scope it colors each by
+// (MONACO_TOKEN_SCOPES in plugin-monaco-token-rules.ts in stablyai/orca,
+// 1.4.326). Orca writes a rule for each name it can color, after a rule for
+// each simple selector of the theme, so the Monaco layer below checks a name
+// against both.
+const MONACO_TOKEN_SCOPES = {
+  comment: "comment",
+  string: "string",
+  "string.escape": "constant.character.escape",
+  "string.key": "support.type.property-name",
+  "string.link": "markup.underline.link",
+  "string.raw": "markup.inline.raw",
+  "keyword.heading": "markup.heading",
+  regexp: "string.regexp",
+  number: "constant.numeric",
+  constant: "constant",
+  keyword: "keyword",
+  "keyword.flow": "keyword.control",
+  "keyword.json": "constant.language",
+  operator: "keyword.operator",
+  delimiter: "punctuation",
+  "delimiter.html": "punctuation.definition.tag",
+  "delimiter.xml": "punctuation.definition.tag",
+  type: "entity.name.type",
+  identifier: "variable",
+  variable: "variable",
+  "variable.parameter": "variable.parameter",
+  "variable.predefined": "support.variable",
+  predefined: "support.function",
+  function: "entity.name.function",
+  tag: "entity.name.tag",
+  metatag: "entity.name.tag",
+  "tag.class": "entity.other.attribute-name",
+  "tag.id": "entity.other.attribute-name",
+  "attribute.name": "entity.other.attribute-name",
+  "attribute.value": "string",
+  "attribute.value.number": "constant.numeric",
+  "attribute.value.hex": "constant.numeric",
+  "attribute.value.unit": "keyword.other.unit",
+  key: "support.type.property-name",
+  annotation: "meta.decorator",
+  invalid: "invalid",
+  emphasis: "markup.italic",
+  strong: "markup.bold",
+  "keyword.md": "markup.heading",
+  "string.md": "markup.inline.raw",
+  "variable.md": "markup.inline.raw",
+  "comment.md": "markup.quote",
+};
+
+// The token names Monaco's own vs and vs-dark themes have a rule for
+// (themes.js in monaco-editor 0.55.1, which Orca 1.4.326 pins). Orca's theme
+// inherits them, so where the theme sets no rule for a name, one of these
+// paints it in Monaco's color.
+const MONACO_BASE_TOKENS = {
+  light: [
+    "annotation", "attribute.name", "attribute.value", "attribute.value.html",
+    "attribute.value.number", "attribute.value.unit", "attribute.value.xml", "comment",
+    "constant", "delimiter", "delimiter.html", "delimiter.xml", "emphasis", "invalid", "key",
+    "keyword", "keyword.flow", "keyword.flow.scss", "keyword.json", "meta.scss", "metatag",
+    "metatag.content.html", "metatag.html", "metatag.php", "metatag.xml", "number",
+    "number.hex", "operator.scss", "operator.sql", "operator.swift", "predefined.sql", "regexp",
+    "string", "string.html", "string.key.json", "string.sql", "string.value.json", "string.yaml",
+    "strong", "tag", "tag.class.pug", "tag.id.pug", "type", "variable", "variable.predefined",
+  ],
+  dark: [
+    "annotation", "attribute.name", "attribute.value", "attribute.value.hex.css",
+    "attribute.value.number.css", "attribute.value.unit.css", "comment", "constant",
+    "delimiter", "delimiter.html", "delimiter.xml", "emphasis", "invalid", "key", "keyword",
+    "keyword.flow", "keyword.flow.scss", "keyword.json", "meta.scss", "meta.tag", "metatag",
+    "metatag.content.html", "metatag.html", "metatag.php", "metatag.xml", "number",
+    "number.hex", "operator.scss", "operator.sql", "operator.swift", "predefined.sql", "regexp",
+    "string", "string.key.json", "string.sql", "string.value.json", "strong", "tag",
+    "tag.class.pug", "tag.id.pug", "type", "variable", "variable.parameter",
+    "variable.predefined",
+  ],
+};
+
+/**
+ * The style Orca 1.4.326 paints a Monaco token name in, given the code colors
+ * in `kept`: per property, the rule of the longest dot-prefix of the name that
+ * sets it. Orca's rule for one of its own names takes the first scope in its
+ * chain the theme styles; a theme selector of that name gives its own rule.
+ * Where only Monaco's own theme has a rule, the foreground is
+ * `monaco:<name>`, Monaco's color.
+ */
+function orcaMonacoStyle(kept, name, baseTokens) {
+  const ruleFor = (token) => {
+    const fromSelector = kept.has(token) ? resolveStyle(kept, token) : {};
+    const fromOrca = {};
+    const parts = token.split(".");
+    if (Object.hasOwn(MONACO_TOKEN_SCOPES, token)) {
+      for (let length = parts.length; length > 0; length -= 1) {
+        const scope = MONACO_TOKEN_SCOPES[parts.slice(0, length).join(".")];
+        if (scope) {
+          const resolved = resolveStyle(kept, scope);
+          fromOrca.foreground ??= resolved.foreground;
+          fromOrca.fontStyle ??= resolved.fontStyle;
+        }
+      }
+    }
+    // Orca's rule for its own name comes after the selector's, and wins
+    return {
+      foreground: fromOrca.foreground ?? fromSelector.foreground,
+      fontStyle: fromOrca.fontStyle ?? fromSelector.fontStyle,
+    };
+  };
+  const parts = name.split(".");
+  const style = {};
+  for (let length = parts.length; length > 0; length -= 1) {
+    const token = parts.slice(0, length).join(".");
+    const rule = ruleFor(token);
+    style.foreground ??= rule.foreground;
+    style.fontStyle ??= rule.fontStyle;
+    if (style.foreground === undefined && baseTokens.includes(token)) {
+      style.foreground = `monaco:${token}`;
+    }
+  }
+  return style;
+}
+
+// A Monaco name Orca turns into a rule as written: one word or more, each
+// joined by a dot, no space or comma.
+const SIMPLE_SELECTOR = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
 /**
  * Each simple selector's own style in a `tokenColors` list: per property, the
- * last rule to set it. A selector with a parent scope (`a b`) is left out of
- * `styles`, as Orca does not read it, and kept in `nested` as
- * [parent, scope, settings] where it has two parts.
+ * last rule to set it. A selector with a parent scope (`a b`) is counted and
+ * left out, as Orca does not read it.
  */
 function selectorStyles(tokenColors) {
   const styles = new Map();
-  const nested = [];
   let parentScope = 0;
   for (const rule of tokenColors) {
     const scopes = [rule.scope ?? []].flat().flatMap((s) => s.split(","));
     for (const selector of scopes.map((s) => s.trim()).filter(Boolean)) {
       if (/\s/.test(selector)) {
         parentScope += 1;
-        const parts = selector.split(/[\s>]+/).filter(Boolean);
-        if (parts.length === 2) {
-          nested.push([parts[0], parts[1], rule.settings]);
-        }
         continue;
       }
       const style = { ...styles.get(selector) };
@@ -462,7 +582,7 @@ function selectorStyles(tokenColors) {
       styles.set(selector, style);
     }
   }
-  return { styles, nested, parentScope };
+  return { styles, parentScope };
 }
 
 /** The style Orca resolves for `scope`: per property, the longest selector
@@ -474,45 +594,6 @@ function resolveStyle(styles, scope) {
     Object.assign(out, styles.get(parts.slice(0, length).join(".")));
   }
   return out;
-}
-
-/**
- * The style VS Code resolves for `scope` inside `parent`: a selector with a
- * parent scope (`parent scope`) wins over a simple one that matches as deep.
- */
-function resolveStyleWithin(styles, nested, scope, parent) {
-  const isWithin = (inner, selector) =>
-    inner === selector || inner.startsWith(`${selector}.`);
-  const parts = scope.split(".");
-  const best = {};
-  for (let length = 1; length <= parts.length; length += 1) {
-    for (const [key, value] of Object.entries(
-      styles.get(parts.slice(0, length).join(".")) ?? {},
-    )) {
-      best[key] = [length, 0, value];
-    }
-  }
-  for (const [outer, inner, settings] of nested) {
-    if (!isWithin(scope, inner) || !isWithin(parent, outer)) {
-      continue;
-    }
-    const rank = [depth(inner), 1];
-    for (const [key, setting] of [
-      ["foreground", settings.foreground?.toLowerCase()],
-      ["fontStyle", settings.fontStyle],
-    ]) {
-      const [length = 0, withParent = 0] = best[key] ?? [];
-      if (
-        setting !== undefined &&
-        (rank[0] > length || (rank[0] === length && rank[1] >= withParent))
-      ) {
-        best[key] = [...rank, setting];
-      }
-    }
-  }
-  return Object.fromEntries(
-    Object.entries(best).map(([key, [, , value]]) => [key, value]),
-  );
 }
 
 const sameStyle = (a, b) =>
@@ -596,9 +677,11 @@ function liftTo3(editorBackground, editorForeground) {
  *  2. The base: each scope of `base`, styled as the theme styles the scope
  *     itself or the one its `as` names.
  *  3. Each language of `languages`, highest priority first: every selector
- *     of the theme's whose last segment is one of the language's suffixes,
- *     and each scope of its `within`, styled as the theme styles it inside
- *     the parent scope named there.
+ *     of the theme's whose last segment is one of the language's suffixes.
+ *  4. The Monaco layer, `monaco`: Monaco token names for one language, each
+ *     styled as the theme styles the scope its `as` names, and written only
+ *     where Orca would otherwise paint the token another way
+ *     (orcaMonacoStyle, with `monacoBase` naming Monaco's theme beneath).
  *
  * Every style is the one the theme resolves for the selector, from
  * `tokenColors`, the theme's rules with the Orca-only ones last. A selector
@@ -614,17 +697,17 @@ export function composeTokenColors({
   languages,
   editorBackground,
   editorForeground,
+  monaco = [],
+  monacoBase = "dark",
   size,
   maxBytes,
   knownLanguages = [],
 }) {
-  const { styles, nested, parentScope } = selectorStyles(tokenColors);
+  const { styles, parentScope } = selectorStyles(tokenColors);
   const lift = liftTo3(editorBackground, editorForeground);
   const lowContrast = new Map();
-  const styled = (selector, from = selector, parent = undefined) => {
-    const style = parent
-      ? resolveStyleWithin(styles, nested, from, parent)
-      : resolveStyle(styles, from);
+  const styled = (selector, from = selector) => {
+    const style = resolveStyle(styles, from);
     if (style.foreground !== undefined) {
       const { color, moved } = lift(style.foreground);
       if (moved) {
@@ -661,12 +744,7 @@ export function composeTokenColors({
         return [scope, style];
       }),
     ),
-    ...languages.map(({ id, suffixes, within = [] }) =>
-      layer(id, [
-        ...ofLanguage(suffixes),
-        ...within.map(({ scope, parent }) => [scope, styled(scope, scope, parent)]),
-      ]),
-    ),
+    ...languages.map(({ id, suffixes }) => layer(id, ofLanguage(suffixes))),
   ];
 
   // Built up a layer at a time, so each layer's bytes are what it adds
@@ -691,28 +769,13 @@ export function composeTokenColors({
     delete row.own;
   }
 
-  // What each language not listed would add on top of the listed ones
-  const listed = new Set(languages.flatMap(({ suffixes }) => suffixes));
-  const unlisted = [];
-  for (const id of knownLanguages.filter((id) => !listed.has(id))) {
-    const own = ofLanguage([id]).filter(([selector]) => !kept.has(selector));
-    if (own.length === 0) {
-      continue;
-    }
-    const trial = new Map([...kept, ...own]);
-    dropRedundant(trial);
-    const added = size(groupRules(trial)) - bytes;
-    if (added > 0) {
-      unlisted.push({ name: id, bytes: added });
-    }
-  }
-  unlisted.sort((a, b) => b.bytes - a.bytes);
-
-  // The theme's selectors no layer carries and whose style the file doesn't
-  // give them otherwise, by last segment: what the curation leaves out
+  // The theme's language-agnostic selectors no layer carries and whose style
+  // the file doesn't give them otherwise, by last segment: what the base's
+  // curation leaves out. A language's own selectors are left out by design.
+  const languageNames = new Set(knownLanguages);
   const uncarried = new Map();
   for (const [selector] of styles) {
-    if (seen.has(selector)) {
+    if (seen.has(selector) || languageNames.has(selector.split(".").at(-1))) {
       continue;
     }
     const own = resolveStyle(styles, selector);
@@ -744,18 +807,55 @@ export function composeTokenColors({
     );
   }
 
-  const rules = groupRules(kept);
+  // The Monaco layer: each entry the file needs, where Orca would otherwise
+  // paint the token in another style
+  const baseTokens = MONACO_BASE_TOKENS[monacoBase];
+  const monacoStyles = new Map();
+  const monacoCovered = [];
+  for (const { token, as } of monaco) {
+    const known = token
+      .split(".")
+      .slice(0, -1)
+      .some((_, index, parts) => Object.hasOwn(MONACO_TOKEN_SCOPES, parts.slice(0, index + 1).join(".")));
+    if (!SIMPLE_SELECTOR.test(token) || !known) {
+      throw new Error(
+        `The Monaco token ${token} is not a simple selector under a Monaco name Orca colors`,
+      );
+    }
+    if (kept.has(token) || monacoStyles.has(token)) {
+      throw new Error(`The Monaco token ${token} is named twice`);
+    }
+    const want = styled(token, as);
+    if (want.foreground === undefined && want.fontStyle === undefined) {
+      throw new Error(`The Monaco token ${token} takes ${as}, which has no style in the theme`);
+    }
+    const now = orcaMonacoStyle(kept, token, baseTokens);
+    if (
+      want.foreground === now.foreground &&
+      (want.fontStyle ?? "") === (now.fontStyle ?? "")
+    ) {
+      monacoCovered.push(token);
+    } else {
+      monacoStyles.set(token, want);
+    }
+  }
+  const written = new Map([...kept, ...monacoStyles]);
+  const total = size(groupRules(written));
+  report.push({ name: "Monaco", selectors: monacoStyles.size, bytes: total - bytes, total });
+  bytes = total;
+
+  const rules = groupRules(written);
   const result = {
     rules,
-    kept: kept.size,
+    kept: written.size,
     report: {
       parentScope,
       redundant,
       lowContrast: [...lowContrast]
-        .filter(([selector]) => kept.has(selector))
+        .filter(([selector]) => written.has(selector))
         .map(([, line]) => line),
       layers: report,
-      unlisted,
+      monacoCovered,
       uncarried: [...uncarried]
         .sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
         .map(([last, count]) => `${last} ${count}`),
@@ -766,7 +866,7 @@ export function composeTokenColors({
       ({ name, bytes: added, total }) => `${name} +${added} (${total})`,
     );
     const error = new Error(
-      `The code colors need ${bytes} of ${maxBytes} bytes. Bytes per layer, running total in brackets:\n  ${lines.join("\n  ")}\nDrop the language with the lowest priority in src/syntax-languages.mjs, or a scope of src/syntax-base.mjs.`,
+      `The code colors need ${bytes} of ${maxBytes} bytes. Bytes per layer, running total in brackets:\n  ${lines.join("\n  ")}\nDrop a language of src/syntax-languages.mjs, a scope of src/syntax-base.mjs or an entry of src/monaco-tokens.mjs.`,
     );
     error.result = result;
     throw error;
@@ -857,6 +957,8 @@ async function build({ id, file, source, appTokens, tokenColors }) {
     orcaScopes: new Set(selectorStyles(orcaTokenColors).styles.keys()),
     base: baseScopes,
     languages: [...languages].sort((a, b) => a.priority - b.priority),
+    monaco: monacoTokens,
+    monacoBase: theme.type === "light" ? "light" : "dark",
     editorBackground: tokens["--editor-surface"],
     editorForeground: tokens["--foreground"],
     // One byte for the file's closing newline
@@ -900,11 +1002,9 @@ async function build({ id, file, source, appTokens, tokenColors }) {
       `  selectors no layer carries, by last segment: ${report.uncarried.join(", ")}`,
     );
   }
-  if (report.unlisted.length > 0) {
+  if (report.monacoCovered.length > 0) {
     console.log(
-      `  languages not listed, bytes each would add: ${report.unlisted
-        .map(({ name, bytes }) => `${name} ${bytes}`)
-        .join(", ")}`,
+      `  Monaco entries the base already paints as Armada does: ${report.monacoCovered.join(", ")}`,
     );
   }
   if (report.lowContrast.length > 0) {
