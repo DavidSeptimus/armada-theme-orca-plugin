@@ -366,8 +366,7 @@ export function checkedTokens(name, base, appTokens) {
 
 // ----------------------------------------------------------- code colors --
 
-// The scopes Orca's own highlighting reads, from Orca 1.4.319 and, for the
-// few it no longer reads, the Orca versions before it that the manifest allows
+// The scopes Orca's own highlighting reads, from Orca 1.4.326
 // (plugin-monaco-token-rules.ts and markdown-monaco-theme-rules.ts in
 // stablyai/orca). Monaco's languages, and syntax plugins, whose TextMate
 // scopes Orca folds onto Monaco's names, read the first list. Markdown files
@@ -405,12 +404,11 @@ export const ORCA_SCOPES = [
   "markup.italic",
   "markup.bold",
   "markup.quote",
-  "meta.separator",
-  // Orca before 1.4.307: Monaco's Markdown, and the Markdown scopes the
-  // theme could style there
   "support.variable",
+  // MARKDOWN_NESTED_SCOPES, a Markdown heading's text and `#` and its rule
   "entity.name.section.markdown",
   "punctuation.definition.heading.markdown",
+  "meta.separator",
   // PIERRE_TOKEN_TO_SCOPE, those not above
   "markup.bold.italic",
   "markup.strikethrough",
@@ -683,13 +681,14 @@ export function composeTokenColors({
     const dropped = dropRedundant(kept);
     redundant.push(...dropped.map((selector) => `${name}: ${selector}`));
     const total = size(groupRules(kept));
-    report.push({
-      name,
-      selectors: [...own.keys()].filter((selector) => kept.has(selector)).length,
-      bytes: total - bytes,
-      total,
-    });
+    report.push({ name, own, bytes: total - bytes, total });
     bytes = total;
+  }
+  // Counted once every layer is in: a later layer can make an earlier one's
+  // selector redundant. The bytes are what each layer added when it came in.
+  for (const row of report) {
+    row.selectors = [...row.own.keys()].filter((selector) => kept.has(selector)).length;
+    delete row.own;
   }
 
   // What each language not listed would add on top of the listed ones
@@ -852,7 +851,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   const serialize = (tokenColors) =>
     JSON.stringify({ schemaVersion: 1, base: theme.type, tokens, tokenColors });
 
-  const { rules, kept, report } = composeTokenColors({
+  const compose = () => composeTokenColors({
     // The Orca-only rules last, so they win over the theme's own
     tokenColors: [...theme.tokenColors, ...orcaTokenColors],
     orcaScopes: new Set(selectorStyles(orcaTokenColors).styles.keys()),
@@ -865,6 +864,14 @@ async function build({ id, file, source, appTokens, tokenColors }) {
     maxBytes: THEME_FILE_MAX_BYTES,
     knownLanguages: [...grammarNames, "html"],
   });
+  let composed;
+  try {
+    composed = compose();
+  } catch (error) {
+    error.message = `${theme.displayName} (${id}): ${error.message}`;
+    throw error;
+  }
+  const { rules, kept, report } = composed;
 
   const terminal = {};
   for (const [slot, keys] of Object.entries(TERMINAL)) {

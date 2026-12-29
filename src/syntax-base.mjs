@@ -158,7 +158,8 @@ export const baseScopes = [
   // language: a link's text, a list's marker and a heading in a Markdown file,
   // and a selector in any style sheet's code block
   { scope: "string.other.link.title.markdown" },
-  // A heading's text and its `#`, which Orca before 1.4.307 read
+  // A heading's text and its `#`, which Orca styles by these scopes inside
+  // markup.heading (MARKDOWN_NESTED_SCOPES)
   { scope: "entity.name.section.markdown" },
   { scope: "punctuation.definition.heading.markdown" },
   { scope: "punctuation.definition.list.begin.markdown" },

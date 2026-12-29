@@ -74,7 +74,9 @@ in Tachi Code, so a color changed there reaches Orca on the next build:
 Orca reads less than VS Code does:
 
 - Selectors with a parent scope (`meta.class.body.java variable.other`) are dropped, as Orca
-  does not read them, nor semantic token colors. Where a scope all but always appears inside one
+  does not read them, nor semantic token colors. Orca's one exception, a Markdown heading's
+  `markup.heading X` rules, loses to the simple rules the build keeps for those scopes, as it does
+  in VS Code. Where a scope all but always appears inside one
   parent, a language's `within` restates the rule as the scope alone (JSON's key quotes).
 - A selector that only repeats what a parent selector gives it is dropped.
 - A color under 3:1 on the editor, which Orca would replace with its own, is moved toward the
@@ -84,9 +86,10 @@ Orca caps a theme file at 16 KiB. The build never cuts a rule to fit: it fails, 
 bytes each layer and language adds, so what to drop is a choice made in `src/syntax-languages.mjs`.
 Each build prints the same table, and the bytes each language not listed would add.
 
-What reads which layer, in Orca 1.4.319: Monaco's languages (Java, Go, Python, Rust and the rest),
-Markdown files and the code blocks in them read only the scopes the base names, and the build
-fails if the base leaves one of them out (`ORCA_SCOPES` in `scripts/build-theme.mjs`). The editor's
+What reads which layer, in Orca 1.4.326: Monaco's languages (Java, Go, Python, Rust and the rest),
+Markdown files and the code blocks in them read a fixed list of scopes with no language in them
+(`ORCA_SCOPES` in `scripts/build-theme.mjs`). The build fails unless each of those resolves in the
+file to the theme's own style, which the base and the Orca layer see to. The editor's
 JS and TS overlay also reads the `.ts`, `.tsx`, `.js` and `.jsx` scopes of those languages'
 overlays. The other overlays are read by a TextMate engine that hands the theme raw scopes, as
 Orca's Markdown code blocks did before Orca 1.4.307.
