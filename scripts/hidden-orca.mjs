@@ -69,9 +69,16 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     TMPDIR: process.env.TMPDIR ?? "/tmp",
   };
 
-  function orca(...args) {
+  const orca = (...args) => runCli({}, args);
+
+  // As the agent of one of the second Orca's chats would run it. A bot's items can only be written
+  // from the bot's own chats.
+  const orcaFromChat = (sessionId, ...args) =>
+    runCli({ ORCA_STRUCTURED_SESSION: "1", ORCA_AGENT_SESSION_ID: sessionId }, args);
+
+  function runCli(variables, args) {
     const out = execFileSync(cliBinary, [...args, "--json"], {
-      env: { ...cleanEnv, ORCA_USER_DATA_PATH: profileDir },
+      env: { ...cleanEnv, ...variables, ORCA_USER_DATA_PATH: profileDir },
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -80,10 +87,12 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     return reply.result;
   }
 
-  function git(...args) {
+  const git = (...args) => gitIn(projectDir, ...args);
+
+  function gitIn(cwd, ...args) {
     // A throwaway repository: its own identity, and no signing, whatever the machine's git is set to
     const identity = ["-c", "user.name=Harbor", "-c", "user.email=harbor@example.com", "-c", "commit.gpgsign=false"];
-    return execFileSync("git", [...identity, ...args], { cwd: projectDir, env: cleanEnv, encoding: "utf8" });
+    return execFileSync("git", [...identity, ...args], { cwd, env: cleanEnv, encoding: "utf8" });
   }
 
   // The second Orca's main process is told apart by its debugging port, and every process it
@@ -98,6 +107,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     }
   }
 
+  // Returns whether all of it is gone
   async function stop() {
     for (const signal of ["TERM", "KILL"]) {
       for (const pattern of processPatterns) {
@@ -111,10 +121,11 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
       }
       const deadline = Date.now() + 8000;
       while (Date.now() < deadline) {
-        if (processPatterns.every((pattern) => matchingProcesses(pattern).length === 0)) return;
+        if (processPatterns.every((pattern) => matchingProcesses(pattern).length === 0)) return true;
         await sleep(250);
       }
     }
+    return false;
   }
 
   // Set once this run has made the sample project, so a failed start never removes a folder of
@@ -175,7 +186,11 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     await stop();
     await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
     await mkdir(profileHome, { recursive: true });
+    return open();
+  }
 
+  // Starts Orca on the profile as it is
+  async function open() {
     const child = spawn(
       appBinary,
       // The mock keychain: the throwaway home has no keychain, and macOS would ask about that on screen
@@ -270,6 +285,18 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     return prepareWindow(page, theme, settings, ui);
   }
 
+  /**
+   * Stops the second Orca, hands its profile's folder to `change`, and starts it again on what is
+   * there then. Returns the new window; the one from before is gone.
+   */
+  async function restart(change) {
+    if (!(await stop())) throw new Error("The second Orca did not stop, so its profile cannot be changed");
+    await change(profileDir);
+    const page = await open();
+    await page.setViewport(width, height, scale);
+    return page;
+  }
+
   /** Stops the second Orca and removes its profile and the sample project. */
   async function tearDown() {
     await stop();
@@ -277,7 +304,7 @@ export function hiddenOrca({ workDir, projectDir, debugPort, projectDirVariable 
     await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 });
   }
 
-  return { orca, start, tearDown, worktree, workDir, projectDir, debugPort };
+  return { orca, orcaFromChat, gitIn, start, restart, tearDown, worktree, workDir, projectDir, debugPort };
 }
 
 // Cmd in the modifiers of a key sent over the DevTools protocol

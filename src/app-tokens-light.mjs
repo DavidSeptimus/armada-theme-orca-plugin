@@ -154,7 +154,7 @@ export const appTokens = (colors) => ({
   // The palette has nothing darker than the body text
   "--chat-bold-foreground": colors.neutral10,
   "--chat-muted-foreground": colors.neutral80,
-  "--chat-inline-code": colors.darkTint5,
+  "--chat-inline-code": colors.darkTint7,
   "--chat-inline-code-foreground": colors.neutral10,
   // The editor's background, which is the chat's too: Orca outlines the block
   "--chat-code-block": colors.white,

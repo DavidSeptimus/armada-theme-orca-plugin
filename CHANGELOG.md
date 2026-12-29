@@ -2,11 +2,10 @@
 
 ## Unreleased
 
-- Armada: lines Orca draws in the border color inside menus, popovers and dialogs are visible,
-  among them the terminal find bar's outline, the line under Quick Open's search field, dialog
-  dividers and the agent cards in the Getting started dialog. They were the popover's own
-  color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border is, so
-  on the rest of the app it stays about as quiet as before.
+- The plugin's page shows a chat with a bot, beside its tasks and a list of bots and projects, in
+  place of the Python file.
+- Armada: your own messages in the chat have a stronger fill, 10% (`#E0E1E41A`), up from 5%, as
+  in Orca's own dark theme. Orca 1.4.325 took the outline off them, so the fill alone marks them.
 - The code colors are rebuilt in layers. A base of Armada's color for each kind of token
   (comments, strings, keywords, functions, types, properties, tags, headings and so on) covers
   every language. On top of it come the colors Armada gives Java, Kotlin, TypeScript, TSX,
@@ -27,6 +26,22 @@
   HCL, Haskell, Makefile, Elm, MDX, CoffeeScript, Edge, Sass, INI, Mermaid, diff and log files,
   nor Armada's cyan for a Markdown heading underlined with `===`. Only Orca before 1.4.307 read
   them, in Markdown code blocks.
+
+## 1.5.0 (2026-12-26)
+
+- Armada: lines Orca draws in the border color inside menus, popovers and dialogs are visible,
+  among them the terminal find bar's outline, the line under Quick Open's search field, dialog
+  dividers and the agent cards in the Getting started dialog. They were the popover's own
+  color. The border is now a translucent white (`#E0E1E41F`), as Orca's own dark border is, so
+  on the rest of the app it stays about as quiet as before.
+- Inline code in the chat has a stronger fill, 8% in Armada (`#E0E1E414`) and 7% in Armada Light
+  (`#18191B12`), up from 5%. Orca 1.4.322 took the outline off it, so the fill alone marks it.
+- Armada: menus, popovers and dialogs are darker (`#18191B`, from `#252629`), the editor's color.
+  Quiet fills on them were the same color and now show, among them keyboard focus on the
+  sidebar menu's switches, the recommended answer to an agent's question, and chips. Muted text
+  on them is easier to read. Over the editor, a menu's outline and shadow set it apart, and the
+  editor's find widget is harder to pick out. Toasts, which Orca mixes from the same color, are
+  darker too.
 
 ## 1.4.0 (2026-12-08)
 

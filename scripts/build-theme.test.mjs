@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { composeTokenColors } from "./build-theme.mjs";
+import { checkedTokens, composeTokenColors } from "./build-theme.mjs";
 import { baseScopes } from "../src/syntax-base.mjs";
 import { languages } from "../src/syntax-languages.mjs";
 
@@ -218,4 +219,148 @@ test("the shipped theme files carry no selector a parent already styles the same
       );
     }
   }
+});
+
+const themeTokens = (file) =>
+  JSON.parse(readFileSync(new URL(`../themes/${file}.json`, import.meta.url), "utf8")).tokens;
+const checked = (base, tokens) => () => checkedTokens("Test", base, tokens);
+
+test("a chat link is checked in the color Orca mixes for it, on the chat's own background", () => {
+  const dark = themeTokens("armada");
+  const bubble = (alpha) => ({ ...dark, "--chat-user-message": `#e0e1e4${alpha}` });
+  // 10%: the unmixed link color is under 4.5:1 on inline code in the bubble
+  assert.doesNotThrow(checked("dark", bubble("1a")));
+  // 14%: too low on the chat's background, though not on --background
+  assert.throws(
+    checked("dark", bubble("24")),
+    /--chat-link on --chat-inline-code over --chat-user-message over --chat-canvas is/,
+  );
+  // A bubble too light for the link itself, with no inline code
+  const { "--chat-inline-code": _, ...noCode } = bubble("40");
+  assert.throws(checked("dark", noCode), /--chat-link on --chat-user-message over --chat-canvas is/);
+});
+
+test("a link outside the chat is still checked in its own color", () => {
+  // Its chat mix is readable; the color itself is not, on the editor
+  const tokens = { ...themeTokens("armada"), "--text-link": "#3a72c4" };
+  assert.throws(checked("dark", tokens), /--text-link on --editor-surface is/);
+});
+
+test("a chat link is checked on an opaque bubble in a light theme", () => {
+  const light = themeTokens("armada-light");
+  assert.doesNotThrow(checked("light", light));
+  assert.throws(
+    checked("light", { ...light, "--chat-user-message": "#a0a0a0" }),
+    /--chat-link on --chat-user-message over --chat-canvas is/,
+  );
+});
+
+test("chat text is checked in Orca's colors, on the chat's own background", () => {
+  const themes = { dark: themeTokens("armada"), light: themeTokens("armada-light") };
+  assert.doesNotThrow(checked("dark", themes.dark));
+  assert.doesNotThrow(checked("light", themes.light));
+  // Each is under 4.5:1 as Orca paints it, which --background and the unmixed
+  // text color would not show. The other changes keep other pairs readable.
+  const opaqueSelection = { "--chat-selection": "#26466f" };
+  const bold = "--chat-bold-foreground";
+  const muted = "--chat-muted-foreground";
+  const code = "--chat-inline-code";
+  for (const [base, changes, pair] of [
+    ["dark", { [bold]: "#787878", "--chat-user-message": "#090909" }, `${bold} on --chat-canvas`],
+    ["dark", { [bold]: "#8a8a8a" }, `${bold} on --chat-user-message`],
+    ["dark", { [muted]: "#787878", "--chat-code-block": "#090909" }, `${muted} on --chat-canvas`],
+    [
+      "dark",
+      { [`${code}-foreground`]: "#9b9b9b" },
+      `${code}-foreground on ${code} over --chat-user-message over --chat-canvas`,
+    ],
+    [
+      "dark",
+      { "--chat-user-message": "#646464", "--text-link": "#ffffff", [code]: "#090909", ...opaqueSelection },
+      "--chat-foreground-strong on --chat-user-message",
+    ],
+    [
+      "dark",
+      { "--chat-code-block": "#606060", [muted]: "#ffffff", ...opaqueSelection },
+      "--chat-code-foreground on --chat-code-block",
+    ],
+    [
+      "dark",
+      { "--chat-code-block": "#606060", [muted]: "#ffffff", ...opaqueSelection },
+      "--chat-foreground on --chat-code-block",
+    ],
+    [
+      "dark",
+      { [`${code}-foreground`]: "#858585", "--chat-user-message": "#090909" },
+      `${code}-foreground on ${code}`,
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8decac", "--chat-user-message": "#090909", [code]: "#090909", "--chat-code-block": "#090909" },
+      "--chat-selection-foreground on --chat-selection",
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8dec9c", [code]: "#090909" },
+      "--chat-selection-foreground on --chat-selection over --chat-user-message over --chat-canvas",
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8deca2", "--chat-user-message": "#090909" },
+      `--chat-selection-foreground on --chat-selection over ${code} over --chat-canvas`,
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8deca2", "--chat-code-block": "#e0e1e414", "--chat-user-message": "#090909", [code]: "#090909" },
+      "--chat-selection-foreground on --chat-selection over --chat-code-block over --chat-canvas",
+    ],
+    [
+      "dark",
+      { "--chat-selection": "#4b8dec90" },
+      `--chat-selection-foreground on --chat-selection over ${code} over --chat-user-message over --chat-canvas`,
+    ],
+    [
+      "dark",
+      { "--diff-added-background": "#57965c99" },
+      "--chat-diff-added on --diff-added-background over --chat-canvas",
+    ],
+    // 4.47:1, but 4.5:1 with each layer rounded to whole channels
+    [
+      "dark",
+      { "--diff-added-background": "#57965c6b" },
+      "--chat-diff-added on --diff-added-background over --chat-code-block over --chat-canvas",
+    ],
+    [
+      "dark",
+      { "--chat-code-block": "#505050", [muted]: "#ffffff", ...opaqueSelection },
+      "--chat-diff-removed on --diff-removed-background over --chat-code-block over --chat-canvas",
+    ],
+    [
+      "light",
+      { "--diff-removed-background": "#c08080" },
+      "--chat-diff-removed on --diff-removed-background over --chat-canvas",
+    ],
+    [
+      "light",
+      { "--chat-code-block": "#808080", [muted]: "#000000" },
+      "--chat-code-foreground on --chat-code-block",
+    ],
+  ]) {
+    assert.throws(
+      checked(base, { ...themes[base], ...changes }),
+      ({ message }) => message.includes(`\n  ${pair} is `),
+      pair,
+    );
+  }
+  // Without --diff-added Orca takes the git color
+  const { "--diff-added": _, ...noDiff } = themes.dark;
+  assert.throws(
+    checked("dark", { ...noDiff, "--diff-added-background": "#57965c99" }),
+    /--chat-diff-added on --diff-added-background over --chat-canvas is/,
+  );
+  // Muted text on a code block, which hides the chat's background
+  assert.throws(
+    checked("dark", { ...themes.dark, "--chat-code-block": "#444444" }),
+    /--chat-muted-foreground on --chat-code-block is/,
+  );
 });
