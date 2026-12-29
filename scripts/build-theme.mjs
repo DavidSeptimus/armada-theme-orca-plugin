@@ -749,7 +749,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   };
 }
 
-// Run, not imported: the tests import functions from here
+// Run, not imported: the tests import compactTokenColors
 if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))

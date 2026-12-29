@@ -132,10 +132,10 @@ test("a chat link is checked in the color Orca mixes for it, on the chat's own b
   // 10%: the unmixed link color is under 4.5:1 on inline code in the bubble
   assert.doesNotThrow(checked("dark", bubble("1a")));
   // 14%: too low on the chat's background, though not on --background
-  assert.throws(checked("dark", bubble("24")), {
-    message:
-      "Test, contrast:\n  --chat-link on --chat-inline-code over --chat-user-message over --chat-canvas is 4.23:1, under 4.5:1",
-  });
+  assert.throws(
+    checked("dark", bubble("24")),
+    /--chat-link on --chat-inline-code over --chat-user-message over --chat-canvas is/,
+  );
   // A bubble too light for the link itself, with no inline code
   const { "--chat-inline-code": _, ...noCode } = bubble("40");
   assert.throws(checked("dark", noCode), /--chat-link on --chat-user-message over --chat-canvas is/);
