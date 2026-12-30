@@ -10,11 +10,17 @@
 // syntax plugins read the base's scopes, or Monaco's names for one language,
 // which src/monaco-tokens.mjs colors.
 //
+// `as` lists scopes of the language that take the style of another scope, for
+// a rule Tachi Code writes for JavaScript alone and Orca looks for under
+// another name: a JSX file's parameter is `variable.parameter.js.jsx` in the
+// JSX grammar Tachi Code colors, so its `variable.parameter.js` rule reaches
+// it, but `variable.parameter.jsx` in Orca, where that rule doesn't.
+//
 // Orca caps a theme file at 16 KiB. The build fails rather than drop a
 // language that does not fit, and prints what each layer costs.
 
 /**
- * @type {{ id: string, name: string, priority: number, suffixes: string[], why: string }[]}
+ * @type {{ id: string, name: string, priority: number, suffixes: string[], as?: Record<string, string>, why: string }[]}
  */
 export const languages = [
   {
@@ -43,6 +49,7 @@ export const languages = [
     name: "JSX",
     priority: 4,
     suffixes: ["jsx"],
+    as: { "variable.parameter.jsx": "variable.parameter.js" },
     why: "Orca's JSX editor overlay reads these scopes",
   },
 ];

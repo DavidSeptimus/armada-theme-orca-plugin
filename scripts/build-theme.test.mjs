@@ -99,13 +99,16 @@ test("no overlay selector of the real lists repeats what the base gives it", () 
     rule("comment", "#909194"),
     rule("string", "#e394dc"),
     rule("keyword", "#82d2ce"),
+    rule("variable.parameter", "#e0e1e4"),
+    // JSX takes its parameters from this one
+    rule("variable.parameter.js", "#e0e1e4"),
     ...languages.map(({ suffixes }) => rule(`string.quoted.${suffixes[0]}`, "#e394dc")),
     ...languages.map(({ suffixes }) => rule(`keyword.control.${suffixes[0]}`, "#82d2ce")),
   ];
   const { report } = composeTokenColors({
     tokenColors,
     orcaScopes: new Set(),
-    base: baseScopes.filter(({ scope }) => ["comment", "string", "keyword"].includes(scope)),
+    base: baseScopes.filter(({ scope }) => ["comment", "string", "keyword", "variable.parameter"].includes(scope)),
     languages,
     editorBackground: "#18191b",
     editorForeground: "#e0e1e4",
@@ -128,6 +131,35 @@ test("a language rule the base would resolve differently is kept, with its whole
     foreground: "#e0e1e4",
     fontStyle: "",
   });
+});
+
+test("a language's scope can take the style of the scope its `as` names, unless the theme styles it", () => {
+  const JSX = { id: "jsx", priority: 1, suffixes: ["jsx"], as: { "variable.parameter.jsx": "variable.parameter.js" } };
+  const js = rule("variable.parameter.js", "#a8cc7c", "");
+  const withRules = (...rules) =>
+    compose({
+      tokenColors: [...THEME, rule("variable.parameter", "#e0e1e4", "italic"), ...rules],
+      base: [...BASE, { scope: "variable.parameter" }],
+      languages: [JSX],
+    });
+  assert.deepEqual(styleOf(withRules(js).rules, "variable.parameter.jsx"), {
+    foreground: "#a8cc7c",
+    fontStyle: "",
+  });
+  assert.deepEqual(styleOf(withRules(js, rule("variable.parameter.jsx", "#87c3ff")).rules, "variable.parameter.jsx"), {
+    foreground: "#87c3ff",
+    fontStyle: "italic",
+  });
+  assert.throws(() => withRules(), /variable\.parameter\.jsx takes variable\.parameter\.js, which the theme doesn't style/);
+});
+
+test("the shipped themes color a JSX parameter as a JavaScript one", () => {
+  for (const file of ["armada", "armada-light"]) {
+    const { tokenColors } = JSON.parse(readFileSync(new URL(`../themes/${file}.json`, import.meta.url), "utf8"));
+    const js = styleOf(tokenColors, "variable.parameter.js");
+    assert.ok(js, `${file} has a JavaScript parameter color`);
+    assert.deepEqual(styleOf(tokenColors, "variable.parameter.jsx"), js, file);
+  }
 });
 
 test("a base scope can take a palette color in place of a token rule", () => {

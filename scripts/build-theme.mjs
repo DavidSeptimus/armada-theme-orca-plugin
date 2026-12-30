@@ -693,7 +693,9 @@ function liftTo3(editorBackground, editorForeground) {
  *  2. The base: each scope of `base`, styled as the theme styles the scope
  *     itself or the one its `as` names.
  *  3. Each language of `languages`, highest priority first: every selector
- *     of the theme's whose last segment is one of the language's suffixes.
+ *     of the theme's whose last segment is one of the language's suffixes,
+ *     and each scope its `as` names, styled as the theme styles the scope it
+ *     maps to, unless the theme styles the scope itself.
  *  4. The Monaco layer, `monaco`: Monaco token names for one language, each
  *     styled as the theme styles the scope its `as` names, and written only
  *     where Orca would otherwise paint the token another way
@@ -766,6 +768,15 @@ export function composeTokenColors({
       .filter((selector) => depth(selector) > 1)
       .filter((selector) => suffixes.includes(selector.split(".").at(-1)))
       .map((selector) => [selector, styled(selector)]);
+  const borrowed = (as) =>
+    Object.entries(as)
+      .filter(([scope]) => !styles.has(scope))
+      .map(([scope, from]) => {
+        if (!styles.has(from)) {
+          throw new Error(`The scope ${scope} takes ${from}, which the theme doesn't style itself`);
+        }
+        return [scope, styled(scope, from)];
+      });
 
   const layers = [
     layer("Orca", [...orcaScopes].map((selector) => [selector, styled(selector)])),
@@ -787,7 +798,9 @@ export function composeTokenColors({
         return [scope, style];
       }),
     ),
-    ...languages.map(({ id, suffixes }) => layer(id, ofLanguage(suffixes))),
+    ...languages.map(({ id, suffixes, as = {} }) =>
+      layer(id, [...ofLanguage(suffixes), ...borrowed(as)]),
+    ),
   ];
 
   // Built up a layer at a time, so each layer's bytes are what it adds

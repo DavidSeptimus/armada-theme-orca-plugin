@@ -81,7 +81,10 @@ build; the first is the plugin's own. Each layer is there for something Orca 1.4
 3. **TS and JS overlays**: `src/syntax-languages.mjs`, TypeScript, TSX, JavaScript and JSX. Orca's
    JS and TS editor overlay reads `<scope>.ts`, `.tsx`, `.js` and `.jsx`. For each, the build takes
    the theme's rules for that language's scopes and keeps only those that color a scope
-   differently from what the base gives it. No other language's TextMate scopes reach current
+   differently from what the base gives it. A language's `as` gives one of its scopes the style of
+   another: Tachi Code's `variable.parameter.js` rule reaches a JSX file's parameters under the
+   name its JSX grammar gives them (`variable.parameter.js.jsx`), but not under Orca's
+   (`variable.parameter.jsx`). No other language's TextMate scopes reach current
    Orca, so no other language has an overlay.
 4. **The Monaco layer**: `src/monaco-tokens.mjs`. Orca's own tokenizers name their tokens for
    Monaco with the language appended (`keyword.true.java`, `type.identifier.kt`,

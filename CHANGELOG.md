@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- In a `.jsx` file in the editor, parameters have the color they have in a `.js` file: green, and
+  in Armada upright. They were the text color, and italic in Armada.
+
 ## 1.6.0 (2026-12-29)
 
 - The plugin's page shows a chat with a bot, beside its tasks and a list of bots and projects, in
