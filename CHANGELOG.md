@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+- In the editor, the tag of a component, such as `<Button>`, is orange in Armada and brown in
+  Armada Light in `.jsx` and `.tsx` files, as it is in a Markdown file's code blocks. It had the
+  color of an HTML tag.
 - In a `.jsx` file in the editor, parameters have the color they have in a `.js` file: green, and
   in Armada upright. They were the text color, and italic in Armada.
+- Armada Light: in a `.jsx` file in the editor, function names are violet and constants are the
+  upright text color, as in a `.js` file. They were the text color, and an italic pink.
 
 ## 1.6.0 (2026-12-29)
 
