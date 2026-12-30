@@ -107,9 +107,10 @@ export const appTokens = (colors) => ({
   // The line between Bots and Projects, as the sidebar's other lines. From
   // Orca 1.4.292 it is also the right sidebar's edge.
   "--worktree-sidebar-section-divider": colors.neutral30,
-  // Keyboard focus rings in the sidebar and the settings navigation, and the
-  // outlines and lines that show where a dragged item will land. Some outlines,
-  // such as those of several selected workspaces, are at partial strength.
+  // Mainly keyboard focus rings and the outlines and lines of a drag, in the
+  // sidebar, the settings navigation and the workspace board. Orca draws some
+  // outlines at 30 to 70%: a row whose menu is open, several selected rows.
+  // At those strengths blue90, the other rings' color, is much fainter here.
   "--worktree-sidebar-ring": colors.blue130,
   // The current workspace: the active tab's navy, opaque
   "--worktree-sidebar-active": SELECTED_NAVY,

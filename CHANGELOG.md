@@ -11,7 +11,8 @@
   upright text color, as in a `.js` file. They were the text color, and an italic pink.
 - Armada Light: in the left sidebar, the settings navigation and the workspace board, keyboard
   focus rings and the outlines and lines shown while you drag are blue (`#0870E4`), no longer
-  near-black. So are the outlines of selected workspaces and of one whose menu is open.
+  near-black. So are the outlines of a workspace whose menu is open and of workspaces when you
+  select several, which are fainter than before.
 
 ## 1.6.0 (2026-12-29)
 

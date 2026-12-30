@@ -115,9 +115,9 @@ export const appTokens = (colors) => ({
   // own gray there is darker than every other line in the frame. From Orca
   // 1.4.292 it is also the right sidebar's edge.
   "--worktree-sidebar-section-divider": colors.neutral140,
-  // Keyboard focus rings in the sidebar and the settings navigation, and the
-  // outlines and lines that show where a dragged item will land. Some outlines,
-  // such as those of several selected workspaces, are at partial strength.
+  // Mainly keyboard focus rings and the outlines and lines of a drag, in the
+  // sidebar, the settings navigation and the workspace board. Orca draws some
+  // outlines at 30 to 70%: a row whose menu is open, several selected rows.
   "--worktree-sidebar-ring": colors.blue90,
   // The current workspace: a blue tint with a blue border, as in the dark
   // theme. blueTint15 is 1.22:1 on the frame; blueTint10, the tint of Armada
