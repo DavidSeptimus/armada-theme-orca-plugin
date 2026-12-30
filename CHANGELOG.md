@@ -9,6 +9,9 @@
   in Armada upright. They were the text color, and italic in Armada.
 - Armada Light: in a `.jsx` file in the editor, function names are violet and constants are the
   upright text color, as in a `.js` file. They were the text color, and an italic pink.
+- Armada Light: in the left sidebar, the settings navigation and the workspace board, keyboard
+  focus rings and the outlines and lines shown while you drag are blue (`#0870E4`), no longer
+  near-black. So are the outlines of selected workspaces and of one whose menu is open.
 
 ## 1.6.0 (2026-12-29)
 
