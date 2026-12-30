@@ -687,13 +687,25 @@ function liftTo3(editorBackground, editorForeground) {
 }
 
 /**
+ * The base for one theme: an entry that names palette colors takes the one
+ * for the theme's type, from the theme's own palette.
+ */
+export function baseForTheme(base, palette, type) {
+  return base.map(({ palette: colorNames, ...entry }) =>
+    colorNames ? { ...entry, color: palette[colorNames[type]] } : entry,
+  );
+}
+
+/**
  * The code colors of one theme, in layers:
  *
  *  1. Orca's own: every selector of the Orca-only rules (`orcaScopes`).
  *  2. The base: each scope of `base`, styled as the theme styles the scope
  *     itself or the one its `as` names.
  *  3. Each language of `languages`, highest priority first: every selector
- *     of the theme's whose last segment is one of the language's suffixes.
+ *     of the theme's whose last segment is one of the language's suffixes,
+ *     and each scope its `as` names, styled as the theme resolves the scope
+ *     it maps to, unless the theme styles the scope itself.
  *  4. The Monaco layer, `monaco`: Monaco token names for one language, each
  *     styled as the theme styles the scope its `as` names, and written only
  *     where Orca would otherwise paint the token another way
@@ -706,16 +718,6 @@ function liftTo3(editorBackground, editorForeground) {
  * base. `size` measures a theme file holding the given rules; when the file
  * is over `maxBytes` this throws, naming what each layer costs.
  */
-/**
- * The base for one theme: an entry that names palette colors takes the one
- * for the theme's type, from the theme's own palette.
- */
-export function baseForTheme(base, palette, type) {
-  return base.map(({ palette: colorNames, ...entry }) =>
-    colorNames ? { ...entry, color: palette[colorNames[type]] } : entry,
-  );
-}
-
 export function composeTokenColors({
   tokenColors,
   orcaScopes,
@@ -766,6 +768,22 @@ export function composeTokenColors({
       .filter((selector) => depth(selector) > 1)
       .filter((selector) => suffixes.includes(selector.split(".").at(-1)))
       .map((selector) => [selector, styled(selector)]);
+  // The scopes of an `as` map with no rule of their own here, whose style is
+  // a parent's: right for a theme, but in every theme it is a wrong name
+  const unnamed = new Set();
+  const borrowed = (as) =>
+    Object.entries(as)
+      .filter(([scope]) => !styles.has(scope))
+      .map(([scope, from]) => {
+        const style = styled(scope, from);
+        if (style.foreground === undefined && style.fontStyle === undefined) {
+          throw new Error(`The scope ${scope} takes ${from}, which has no style in the theme`);
+        }
+        if (!styles.has(from)) {
+          unnamed.add(from);
+        }
+        return [scope, style];
+      });
 
   const layers = [
     layer("Orca", [...orcaScopes].map((selector) => [selector, styled(selector)])),
@@ -787,7 +805,9 @@ export function composeTokenColors({
         return [scope, style];
       }),
     ),
-    ...languages.map(({ id, suffixes }) => layer(id, ofLanguage(suffixes))),
+    ...languages.map(({ id, suffixes, as = {} }) =>
+      layer(id, [...ofLanguage(suffixes), ...borrowed(as)]),
+    ),
   ];
 
   // Built up a layer at a time, so each layer's bytes are what it adds
@@ -911,6 +931,7 @@ export function composeTokenColors({
         .map(([, line]) => line),
       layers: report,
       monacoCovered,
+      unnamed: [...unnamed],
       uncarried: [...uncarried]
         .sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1))
         .map(([last, count]) => `${last} ${count}`),
@@ -1070,6 +1091,7 @@ async function build({ id, file, source, appTokens, tokenColors }) {
   console.log(`  ${Object.keys(terminal).length} terminal colors`);
 
   return {
+    unnamed: report.unnamed,
     theme: { id, title: theme.displayName, path: `themes/${file}.json` },
     terminalTheme: { id, title: theme.displayName, path: `terminal/${file}.json` },
     files: {
@@ -1080,6 +1102,11 @@ async function build({ id, file, source, appTokens, tokenColors }) {
         "\n",
     },
   };
+}
+
+/** The scopes an `as` of a language names that no theme has a rule for. */
+export function unnamedInAll(built) {
+  return built[0].unnamed.filter((scope) => built.every(({ unnamed }) => unnamed.includes(scope)));
 }
 
 // Run, not imported: the tests import composeTokenColors
@@ -1094,6 +1121,12 @@ async function main() {
   const built = [];
   for (const variant of VARIANTS) {
     built.push(await build(variant));
+  }
+  const unnamed = unnamedInAll(built);
+  if (unnamed.length > 0) {
+    throw new Error(
+      `No theme has a rule for ${unnamed.join(", ")}, which an \`as\` of src/syntax-languages.mjs names`,
+    );
   }
 
   const manifest = {

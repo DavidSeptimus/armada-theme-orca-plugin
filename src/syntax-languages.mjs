@@ -10,11 +10,22 @@
 // syntax plugins read the base's scopes, or Monaco's names for one language,
 // which src/monaco-tokens.mjs colors.
 //
+// `as` lists scopes of the language that take the style the theme gives
+// another scope, for a token Orca has another name for:
+//  - Every scope of a JSX file ends in `.js.jsx` in the JSX grammar Tachi Code
+//    colors, so its `variable.parameter.js` rule reaches a JSX parameter
+//    there. Orca's name is `variable.parameter.jsx`, where that rule doesn't.
+//  - A component's tag (`<Button>`) is `support.class.component` in the
+//    grammars and `entity.name.tag.component` in Orca, in JSX and TSX files.
+//    Orca doesn't read tags in a `.js` file.
+// A test holds every other scope of Orca's overlay to the same style in JSX
+// as in JavaScript.
+//
 // Orca caps a theme file at 16 KiB. The build fails rather than drop a
 // language that does not fit, and prints what each layer costs.
 
 /**
- * @type {{ id: string, name: string, priority: number, suffixes: string[], why: string }[]}
+ * @type {{ id: string, name: string, priority: number, suffixes: string[], as?: Record<string, string>, why: string }[]}
  */
 export const languages = [
   {
@@ -29,6 +40,7 @@ export const languages = [
     name: "TSX",
     priority: 2,
     suffixes: ["tsx"],
+    as: { "entity.name.tag.component.tsx": "support.class.component.tsx" },
     why: "Orca's TSX editor overlay reads these scopes",
   },
   {
@@ -43,6 +55,12 @@ export const languages = [
     name: "JSX",
     priority: 4,
     suffixes: ["jsx"],
+    as: {
+      "variable.parameter.jsx": "variable.parameter.js",
+      "variable.other.constant.jsx": "variable.other.constant.js",
+      "entity.name.function.jsx": "entity.name.function.js",
+      "entity.name.tag.component.jsx": "support.class.component.js",
+    },
     why: "Orca's JSX editor overlay reads these scopes",
   },
 ];

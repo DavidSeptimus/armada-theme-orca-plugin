@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { baseForTheme, checkedTokens, composeTokenColors } from "./build-theme.mjs";
+import { baseForTheme, checkedTokens, composeTokenColors, ORCA_SCOPES, unnamedInAll } from "./build-theme.mjs";
 import { appTokens } from "../src/app-tokens.mjs";
 import { appTokens as lightAppTokens } from "../src/app-tokens-light.mjs";
 import { baseScopes } from "../src/syntax-base.mjs";
@@ -99,13 +99,19 @@ test("no overlay selector of the real lists repeats what the base gives it", () 
     rule("comment", "#909194"),
     rule("string", "#e394dc"),
     rule("keyword", "#82d2ce"),
+    rule("variable.parameter", "#e0e1e4"),
+    rule("variable.parameter.js", "#e0e1e4"),
+    // What JSX and TSX take the style of under another name
+    ...["variable.other.constant", "entity.name.function", "entity.name.tag", "support.class.component"].map((scope) =>
+      rule(scope, "#87c3ff"),
+    ),
     ...languages.map(({ suffixes }) => rule(`string.quoted.${suffixes[0]}`, "#e394dc")),
     ...languages.map(({ suffixes }) => rule(`keyword.control.${suffixes[0]}`, "#82d2ce")),
   ];
   const { report } = composeTokenColors({
     tokenColors,
     orcaScopes: new Set(),
-    base: baseScopes.filter(({ scope }) => ["comment", "string", "keyword"].includes(scope)),
+    base: baseScopes.filter(({ scope }) => tokenColors.some((own) => own.scope === scope)),
     languages,
     editorBackground: "#18191b",
     editorForeground: "#e0e1e4",
@@ -128,6 +134,79 @@ test("a language rule the base would resolve differently is kept, with its whole
     foreground: "#e0e1e4",
     fontStyle: "",
   });
+});
+
+test("a language's scope can take the style of the scope its `as` names, unless the theme styles it", () => {
+  const JSX = { id: "jsx", priority: 1, suffixes: ["jsx"], as: { "variable.parameter.jsx": "variable.parameter.js" } };
+  const js = rule("variable.parameter.js", "#a8cc7c", "");
+  const withRules = (...rules) =>
+    compose({
+      tokenColors: [...THEME, rule("variable.parameter", "#e0e1e4", "italic"), ...rules],
+      base: [...BASE, { scope: "variable.parameter" }],
+      languages: [JSX],
+    });
+  assert.deepEqual(styleOf(withRules(js).rules, "variable.parameter.jsx"), {
+    foreground: "#a8cc7c",
+    fontStyle: "",
+  });
+  assert.deepEqual(styleOf(withRules(js, rule("variable.parameter.jsx", "#87c3ff")).rules, "variable.parameter.jsx"), {
+    foreground: "#87c3ff",
+    fontStyle: "italic",
+  });
+  // With no rule of its own, the other scope takes its parent's, and so does this one
+  const parents = withRules();
+  assert.equal(styleOf(parents.rules, "variable.parameter.jsx"), undefined);
+  // Which the build takes for a wrong name only when no theme has the rule
+  assert.deepEqual(unnamedInAll([parents.report, parents.report]), ["variable.parameter.js"]);
+  assert.deepEqual(unnamedInAll([parents.report, withRules(js).report]), []);
+  assert.throws(
+    () => compose({ languages: [{ ...JSX, as: { "entity.name.tag.component.jsx": "support.class.component.js" } }] }),
+    /entity\.name\.tag\.component\.jsx takes support\.class\.component\.js, which has no style/,
+  );
+});
+
+// The style a shipped theme gives a scope: per property, its longest dot-prefix with a rule
+const shippedStyle = (file) => {
+  const { tokenColors } = JSON.parse(readFileSync(new URL(`../themes/${file}.json`, import.meta.url), "utf8"));
+  return (scope) => {
+    const parts = scope.split(".");
+    return parts.reduce(
+      (style, _, index) => ({ ...style, ...styleOf(tokenColors, parts.slice(0, index + 1).join(".")) }),
+      { fontStyle: "" },
+    );
+  };
+};
+
+// The scopes only Orca's JS and TS editor overlay reads, from Orca 1.4.327
+// (pierre-range-legend.ts in stablyai/orca). Left out: entity.name.tag.component,
+// which Orca reads in JSX and TSX only, as it finds no tags in a `.js` file.
+const OVERLAY_SCOPES = [
+  "variable.other.property", "variable.other.readwrite", "constant.language.boolean",
+  ...["import", "export", "from", "as", "default", "satisfies", "flow", "conditional", "loop", "switch", "trycatch"].map(
+    (word) => `keyword.control.${word}`,
+  ),
+  ...["function", "class", "type", "enum", "interface", "namespace", "function.arrow"].map((word) => `storage.type.${word}`),
+];
+
+test("the shipped themes color every scope Orca reads the same in JSX as in JavaScript", () => {
+  for (const file of ["armada", "armada-light"]) {
+    const style = shippedStyle(file);
+    // Not meta.decorator: Monaco's other languages read it, and the overlay
+    // reads a decorator as an attribute
+    for (const scope of [...ORCA_SCOPES, ...OVERLAY_SCOPES].filter((name) => name !== "meta.decorator")) {
+      assert.deepEqual(style(`${scope}.jsx`), style(`${scope}.js`), `${file}: ${scope}`);
+    }
+  }
+});
+
+test("the shipped themes color a component's tag apart from an HTML tag, in JSX and TSX", () => {
+  for (const [file, component] of [["armada", "#e09b70"], ["armada-light", "#664229"]]) {
+    const style = shippedStyle(file);
+    for (const suffix of ["jsx", "tsx"]) {
+      assert.deepEqual(style(`entity.name.tag.component.${suffix}`), { foreground: component, fontStyle: "" }, file);
+      assert.notEqual(style(`entity.name.tag.${suffix}`).foreground, component, file);
+    }
+  }
 });
 
 test("a base scope can take a palette color in place of a token rule", () => {
