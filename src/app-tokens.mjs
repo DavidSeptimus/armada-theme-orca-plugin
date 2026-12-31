@@ -95,8 +95,7 @@ export const appTokens = (colors) => ({
   // The left workspace sidebar
   "--worktree-sidebar": colors.neutral10,
   "--worktree-sidebar-foreground": colors.neutral140,
-  // Also the selected item of the settings navigation, which draws a faint
-  // ring of --worktree-sidebar-ring around it. Orca wants it opaque.
+  // Also the selected item of the settings navigation. Orca wants it opaque.
   "--worktree-sidebar-accent": colors.neutral30,
   "--worktree-sidebar-accent-foreground": colors.neutral140,
   // The left sidebar's edge beside the workspace, which matches the right
@@ -108,9 +107,10 @@ export const appTokens = (colors) => ({
   // The line between Bots and Projects, as the sidebar's other lines. From
   // Orca 1.4.292 it is also the right sidebar's edge.
   "--worktree-sidebar-section-divider": colors.neutral30,
-  // Orca draws the ring of the selected settings item at a quarter of this
-  // color's opacity. blue130 at a quarter is as light as the current
-  // workspace row's border (blueTint50); blue90 at a quarter is half that.
+  // Mainly keyboard focus rings and the outlines and lines of a drag, in the
+  // sidebar, the settings navigation and the workspace board. Orca draws some
+  // outlines at 30 to 70%: a row whose menu is open, several selected rows.
+  // At those strengths blue90, the other rings' color, is much fainter here.
   "--worktree-sidebar-ring": colors.blue130,
   // The current workspace: the active tab's navy, opaque
   "--worktree-sidebar-active": SELECTED_NAVY,

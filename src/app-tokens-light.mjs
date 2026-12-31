@@ -107,8 +107,7 @@ export const appTokens = (colors) => ({
   // navigation: part of the frame
   "--worktree-sidebar": colors.neutral160,
   "--worktree-sidebar-foreground": colors.neutral10,
-  // Also the selected item of the settings navigation, which draws a faint
-  // ring of --worktree-sidebar-ring around it. Orca wants it opaque.
+  // Also the selected item of the settings navigation. Orca wants it opaque.
   "--worktree-sidebar-accent": colors.neutral140,
   "--worktree-sidebar-accent-foreground": colors.neutral10,
   "--worktree-sidebar-border": colors.neutral140,
@@ -116,10 +115,10 @@ export const appTokens = (colors) => ({
   // own gray there is darker than every other line in the frame. From Orca
   // 1.4.292 it is also the right sidebar's edge.
   "--worktree-sidebar-section-divider": colors.neutral140,
-  // Orca draws the ring of the selected settings item at a quarter of this
-  // color's opacity, a gray stroke around its tile. Focus rings in the
-  // workspace sidebar take it too.
-  "--worktree-sidebar-ring": colors.neutral10,
+  // Mainly keyboard focus rings and the outlines and lines of a drag, in the
+  // sidebar, the settings navigation and the workspace board. Orca draws some
+  // outlines at 30 to 70%: a row whose menu is open, several selected rows.
+  "--worktree-sidebar-ring": colors.blue90,
   // The current workspace: a blue tint with a blue border, as in the dark
   // theme. blueTint15 is 1.22:1 on the frame; blueTint10, the tint of Armada
   // Light's own active tab, is 1.14:1 here.
